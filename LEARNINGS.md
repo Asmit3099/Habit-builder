@@ -1,0 +1,96 @@
+# LEARNINGS
+
+Errors hit while building Habit Builder v1 (Flutter, Android, Windows), how each was fixed, and how to avoid it next time.
+**Read this before starting work. Add a new entry whenever a new problem costs time.**
+
+Format: **Problem** → **Fix** → **Avoid next time**
+
+---
+
+## Build and toolchain
+
+### 1. Kotlin "Could not close incremental caches" (release build failed after 10 min)
+- **Problem:** `:android_file_picker:compileReleaseKotlin` and `:flutter_foreground_task:compileReleaseKotlin` failed. The project is on `D:` and the pub cache is on `C:`, and Kotlin incremental compilation breaks across drives on Windows.
+- **Fix:** add `kotlin.incremental=false` to `android/gradle.properties` (done).
+- **Avoid:** for a new project on `D:`, add that line before the first build, or keep the project and pub cache on the same drive.
+
+### 2. flutter_local_notifications 23 needs compileSdk 37
+- **Problem:** the plugin requires `compileSdk = 37`, but only platform 36 was installed. `sdkmanager --install "platforms;android-37"` fails with "Failed to find package".
+- **Fix:** the package name has a minor version, so install `platforms;android-37.0`, then set `compileSdk = 37` in `android/app/build.gradle.kts`.
+- **Avoid:** after `flutter pub add`, check each plugin README for compileSdk/minSdk requirements before the first build. List SDK packages with `sdkmanager --list | grep platforms`.
+
+### 3. Release builds take 5–23 minutes and outlive the 10-minute tool timeout
+- **Problem:** foreground `flutter build` calls timed out. A background build was killed when the session ended, so the work was lost. The first build also downloaded CMake 3.22.1.
+- **Fix:** run `flutter build ...` with `run_in_background` and wait for the completion notice. Don't stack polling/wait loops on top.
+- **Avoid:** always start Gradle builds in the background. Build a single ABI for emulator checks (`flutter build apk --release --target-platform android-x64`), and build the `.aab` only for the final output.
+
+### 4. App crashed on launch in release only ("Habit Builder keeps stopping")
+- **Problem:** `Failed to create an instance of androidx.work.impl.WorkDatabase`. With `isMinifyEnabled = true`, R8 removed WorkManager's Room database class, which is created by reflection. WorkManager comes in through `google_mobile_ads`. `flutter analyze` and the unit tests passed; only running the release build showed it.
+- **Fix:** keep rules in `android/app/proguard-rules.pro`:
+  ```
+  -keep class * extends androidx.room.RoomDatabase { <init>(); }
+  -keep class androidx.work.impl.WorkDatabase_Impl { *; }
+  -keep class androidx.work.** { *; }
+  -keep class androidx.room.** { *; }
+  ```
+- **Avoid:** never call a build "final" until the **release** build has been installed and opened on an emulator or phone. Add these keep rules whenever minify is on and ads/WorkManager are used.
+
+### 5. `INSTALL_FAILED_VERSION_DOWNGRADE` when reinstalling
+- **Problem:** `--split-per-abi` APKs get version code `1000 * abi + n` (x86_64 = 4001). Installing the plain `app-release.apk` (version code 1) over it was refused, so the **old crashing build kept running**, which looked like the fix had failed.
+- **Fix:** `adb uninstall com.asmit.habitbuilder`, then install.
+- **Avoid:** install the same kind of build each time, or uninstall first. Check that `adb install` printed `Success` before trusting a test.
+
+## Dart / Flutter API surprises (plugins newer than expected)
+
+### 6. Plugin APIs had changed
+- **Problem:** recent majors changed signatures. `flutter_local_notifications` 23 uses named parameters (`initialize(settings:)`, `show(id:)`, `zonedSchedule(id:, scheduledDate:, ...)`, `cancel(id:)`). `file_picker` 13 uses static methods (`FilePicker.saveFile` returns a `Uri?`; `FilePicker.pickFile` returns `PlatformFile?` with `readAsBytes()`). `flutter_timezone` 5 returns `TimezoneInfo` (use `.identifier`). `flutter_foreground_task` 11's `startService` takes `serviceTypes:`.
+- **Fix:** read the plugin source in `%LOCALAPPDATA%\Pub\Cache\hosted\pub.dev\<pkg>-<ver>\lib` before writing code.
+- **Avoid:** after `flutter pub add`, check the signatures of the functions you will call first. Don't write from memory.
+
+### 7. `dynamic_color` 2.1 returns a different `ColorScheme` type
+- **Problem:** it imports `package:material_ui`, so its `ColorScheme` is not Flutter's. Mixing them gave "Diagnosticable can't be assigned to ColorScheme".
+- **Fix:** take only `lightDynamic?.primary` and build Flutter's scheme with `ColorScheme.fromSeed(seedColor: ...)`.
+- **Avoid:** check a package's imports when its types don't match Flutter's.
+
+### 8. Name clashes with plugin exports
+- **Problem:** `Priority` clashed with `flutter_local_notifications`, and `AppState` clashed with `google_mobile_ads`.
+- **Fix:** `import '../models/models.dart' show ScheduleType;` and `import 'package:google_mobile_ads/google_mobile_ads.dart' hide AppState;`.
+- **Avoid:** prefer app-specific names (`TaskPriority`, `HabitAppState`), or use `show`/`hide` from the start in files that import plugins.
+
+### 9. Deprecated Flutter APIs (Flutter 3.47)
+- `ReorderableListView.onReorder` → `onReorderItem`. Its `newIndex` is already adjusted, so **remove** the `if (newIndex > oldIndex) newIndex -= 1;` line.
+- Run `flutter analyze` after every batch of files, not only at the end.
+
+## Windows / shell gotchas
+
+### 10. Git Bash rewrites Android paths
+- **Problem:** `adb shell cat /sdcard/ui.xml` became `C:/Program Files/Git/sdcard/ui.xml`.
+- **Fix/Avoid:** prefix adb commands that use device paths with `MSYS_NO_PATHCONV=1`, or use PowerShell.
+
+### 11. Python print fails on characters like `₹` or `—`
+- **Problem:** `UnicodeEncodeError: 'charmap' codec` from the cp1252 console.
+- **Fix/Avoid:** run with `PYTHONIOENCODING=utf-8`.
+
+### 12. Pillow arcs stroke inward
+- **Problem:** in `tool/make_icons.py`, the round caps sat outside the ring because `ImageDraw.arc(width=w)` draws inside the bounding box.
+- **Fix:** grow the box by `w/2` so the stroke is centred on the radius.
+
+## Emulator and testing
+
+### 13. Emulator showed the old project's app (a "clicker")
+- **Problem:** the AVD keeps its last state, so `com.example.service_app` from another project was on screen. Starting the emulator a second time failed with "Running multiple emulators with the same AVD".
+- **Fix:** run `adb devices` first and reuse the running emulator. Launch the app explicitly: `adb shell am start -n com.asmit.habitbuilder/com.asmit.habit_builder.MainActivity`. Uninstall stale apps with the user's OK.
+- **Avoid:** before testing, list third-party apps with `adb shell pm list packages -3` and launch this app explicitly.
+
+### 14. The emulator screen is 320×640 and slow (software GPU)
+- Taps right after a navigation can land on the next screen (the timer opened slowly, and a second tap opened the link picker). Wait 3–4 s after navigating, and use `uiautomator dump` to find button bounds.
+- Cold start measured 7.7 s on this emulator (SwiftShader GPU). Measure the PRD's 1.5 s target on a real phone, not here.
+
+## Process lessons (what to do differently from the start)
+
+1. **Verify on a device before saying "done".** The first "final output" `.aab` crashed on launch.
+2. **Check plugin requirements and APIs right after `pub add`**: compileSdk, manifest entries, method signatures.
+3. **Set Windows-specific Gradle flags up front** (`kotlin.incremental=false`).
+4. **Run long builds in the background and test with a single ABI.**
+5. **Use names that won't clash** with plugin exports.
+6. **Add R8 keep rules for reflection-based libraries** (WorkManager/Room, Gson) before the first release build.

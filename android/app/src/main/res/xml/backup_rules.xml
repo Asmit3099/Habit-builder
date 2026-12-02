@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto Backup (SET-3), Android 11 and lower. -->
+<full-backup-content>
+    <include domain="database" path="habit_builder.db" />
+    <include domain="sharedpref" path="." />
+</full-backup-content>

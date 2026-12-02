@@ -1,0 +1,620 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
+
+import '../logic/chore_reset.dart';
+import '../logic/streaks.dart';
+import '../models/models.dart';
+import '../utils/dates.dart';
+import 'database.dart';
+
+/// Holds all app data in memory (for instant ticks) and writes through to
+/// SQLite. Screens read from here via Provider.
+class AppState extends ChangeNotifier {
+  AppState(this._db);
+
+  final AppDatabase _db;
+  Database get db => _db.db;
+
+  /// Called (debounced) after any change that may affect reminders.
+  void Function(AppState state)? onRemindersChanged;
+
+  List<Habit> habits = [];
+  final Map<int, Set<String>> habitDone = {};
+  List<TaskItem> tasks = [];
+  List<ChoreList> choreLists = [];
+  List<Chore> chores = [];
+  List<ChoreWeekSummary> choreSummaries = [];
+  List<FocusSession> focusSessions = [];
+  final Map<String, String> _meta = {};
+
+  bool loaded = false;
+  Timer? _syncDebounce;
+  Timer? _midnightTimer;
+
+  // ---------------------------------------------------------------- settings
+
+  String? meta(String key) => _meta[key];
+  int _metaInt(String key, int fallback) => int.tryParse(_meta[key] ?? '') ?? fallback;
+  bool _metaBool(String key, bool fallback) =>
+      _meta.containsKey(key) ? _meta[key] == '1' : fallback;
+
+  Future<void> setMeta(String key, String? value, {bool notify = true}) async {
+    if (value == null) {
+      _meta.remove(key);
+      await db.delete('meta', where: 'key = ?', whereArgs: [key]);
+    } else {
+      _meta[key] = value;
+      await db.insert('meta', {'key': key, 'value': value},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    if (notify) notifyListeners();
+  }
+
+  ThemeMode get themeMode => switch (_meta['themeMode']) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
+  Future<void> setThemeMode(ThemeMode m) => setMeta('themeMode', m.name);
+
+  /// 1 = Monday ... 7 = Sunday. Monday by default (PRD decision for India).
+  int get weekStartDay => _metaInt('weekStart', DateTime.monday);
+  Future<void> setWeekStartDay(int day) async {
+    await setMeta('weekStart', '$day', notify: false);
+    // Adopt the new week boundary without wiping this week's ticks.
+    await setMeta('lastResetWeek', dateKey(weekStartOf(DateTime.now(), day)));
+  }
+
+  int get pomoFocusMin => _metaInt('pomoFocus', 25);
+  int get pomoShortBreakMin => _metaInt('pomoShort', 5);
+  int get pomoLongBreakMin => _metaInt('pomoLong', 15);
+  int get pomoRoundsBeforeLong => _metaInt('pomoRounds', 4);
+  int get countdownMin => _metaInt('countdownMin', 30);
+  Future<void> setTimerDefaults({
+    int? focus,
+    int? shortBreak,
+    int? longBreak,
+    int? rounds,
+    int? countdown,
+  }) async {
+    if (focus != null) await setMeta('pomoFocus', '$focus', notify: false);
+    if (shortBreak != null) await setMeta('pomoShort', '$shortBreak', notify: false);
+    if (longBreak != null) await setMeta('pomoLong', '$longBreak', notify: false);
+    if (rounds != null) await setMeta('pomoRounds', '$rounds', notify: false);
+    if (countdown != null) await setMeta('countdownMin', '$countdown', notify: false);
+    notifyListeners();
+  }
+
+  TimerMode get lastTimerMode => TimerMode.values.firstWhere(
+        (m) => m.name == _meta['lastTimerMode'],
+        orElse: () => TimerMode.pomodoro,
+      );
+  Future<void> setLastTimerMode(TimerMode m) => setMeta('lastTimerMode', m.name);
+
+  int get defaultReminderTime => _metaInt('reminderDefault', 8 * 60);
+  Future<void> setDefaultReminderTime(int m) => setMeta('reminderDefault', '$m');
+  int get choreReminderDefault => _metaInt('choreReminderDefault', 10 * 60);
+  Future<void> setChoreReminderDefault(int m) => setMeta('choreReminderDefault', '$m');
+
+  bool get nudgeEnabled => _metaBool('nudgeEnabled', false);
+  int get nudgeTime => _metaInt('nudgeTime', 21 * 60);
+  Future<void> setNudge({bool? enabled, int? time}) async {
+    if (enabled != null) await setMeta('nudgeEnabled', enabled ? '1' : '0', notify: false);
+    if (time != null) await setMeta('nudgeTime', '$time', notify: false);
+    notifyListeners();
+    _scheduleReminderSync();
+  }
+
+  bool get onboarded => _metaBool('onboarded', false);
+  Future<void> setOnboarded() => setMeta('onboarded', '1');
+
+  bool get adsRemoved => _metaBool('adsRemoved', false);
+  Future<void> setAdsRemoved(bool v) => setMeta('adsRemoved', v ? '1' : '0');
+
+  // ---------------------------------------------------------------- loading
+
+  Future<void> load() async {
+    final metaRows = await db.query('meta');
+    _meta
+      ..clear()
+      ..addEntries(metaRows.map((r) => MapEntry(r['key'] as String, (r['value'] ?? '') as String)));
+
+    habits = (await db.query('habit', orderBy: 'sortOrder, id')).map(Habit.fromMap).toList();
+    habitDone.clear();
+    for (final r in await db.query('habit_log', where: 'done = 1')) {
+      habitDone.putIfAbsent(r['habitId'] as int, () => <String>{}).add(r['date'] as String);
+    }
+    tasks = (await db.query('task')).map(TaskItem.fromMap).toList();
+    choreLists =
+        (await db.query('chore_list', orderBy: 'sortOrder, id')).map(ChoreList.fromMap).toList();
+    chores = (await db.query('chore', orderBy: 'sortOrder, id')).map(Chore.fromMap).toList();
+    choreSummaries =
+        (await db.query('chore_week_summary')).map(ChoreWeekSummary.fromMap).toList();
+    focusSessions =
+        (await db.query('focus_session', orderBy: 'startedAt')).map(FocusSession.fromMap).toList();
+
+    await runWeeklyResetIfNeeded(notify: false);
+    loaded = true;
+    _armMidnightTimer();
+    notifyListeners();
+    _scheduleReminderSync();
+  }
+
+  /// Called on start, on resume and at midnight while the app is open.
+  Future<void> onDayMaybeChanged() async {
+    await runWeeklyResetIfNeeded();
+    notifyListeners();
+    _scheduleReminderSync();
+  }
+
+  void _armMidnightTimer() {
+    _midnightTimer?.cancel();
+    final now = DateTime.now();
+    final next = addDays(dateOnly(now), 1).add(const Duration(seconds: 2));
+    _midnightTimer = Timer(next.difference(now), () {
+      onDayMaybeChanged();
+      _armMidnightTimer();
+    });
+  }
+
+  Future<void> runWeeklyResetIfNeeded({bool notify = true}) async {
+    final plan = planChoreReset(
+      lastResetWeek: _meta['lastResetWeek'],
+      now: DateTime.now(),
+      weekStartDay: weekStartDay,
+      lists: choreLists,
+      chores: chores,
+    );
+    if (plan == null) return;
+    await db.transaction((txn) async {
+      for (final s in plan.summaries) {
+        await txn.insert('chore_week_summary', s.toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      if (plan.clearFlags) await txn.update('chore', {'doneThisWeek': 0});
+      await txn.insert('meta', {'key': 'lastResetWeek', 'value': plan.newWeekKey},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    });
+    _meta['lastResetWeek'] = plan.newWeekKey;
+    for (final s in plan.summaries) {
+      choreSummaries.removeWhere((e) => e.listId == s.listId && e.weekStartDate == s.weekStartDate);
+      choreSummaries.add(s);
+    }
+    if (plan.clearFlags) {
+      for (final c in chores) {
+        c.doneThisWeek = false;
+      }
+    }
+    if (notify) notifyListeners();
+  }
+
+  void _scheduleReminderSync() {
+    _syncDebounce?.cancel();
+    _syncDebounce = Timer(const Duration(milliseconds: 600), () {
+      onRemindersChanged?.call(this);
+    });
+  }
+
+  @override
+  void dispose() {
+    _syncDebounce?.cancel();
+    _midnightTimer?.cancel();
+    super.dispose();
+  }
+
+  // ---------------------------------------------------------------- habits
+
+  List<Habit> get activeHabits => habits.where((h) => !h.archived).toList();
+  List<Habit> get archivedHabits => habits.where((h) => h.archived).toList();
+
+  Set<String> doneDatesFor(Habit h) => habitDone[h.id] ?? const <String>{};
+
+  bool isHabitDoneOn(Habit h, DateTime day) => doneDatesFor(h).contains(dateKey(day));
+
+  StreakResult streakFor(Habit h) =>
+      computeStreak(h, doneDatesFor(h), today: DateTime.now(), weekStartDay: weekStartDay);
+
+  List<Habit> get habitsDueToday {
+    final now = DateTime.now();
+    return activeHabits.where((h) => isDueToday(h, doneDatesFor(h), now, weekStartDay)).toList();
+  }
+
+  Habit? habitById(int? id) {
+    for (final h in habits) {
+      if (h.id == id) return h;
+    }
+    return null;
+  }
+
+  Future<Habit> saveHabit(Habit h) async {
+    if (h.id == null) {
+      h.sortOrder = habits.isEmpty ? 0 : habits.map((e) => e.sortOrder).reduce((a, b) => a > b ? a : b) + 1;
+      final map = h.toMap()..remove('id');
+      h.id = await db.insert('habit', map);
+      habits.add(h);
+    } else {
+      await db.update('habit', h.toMap(), where: 'id = ?', whereArgs: [h.id]);
+    }
+    notifyListeners();
+    _scheduleReminderSync();
+    return h;
+  }
+
+  Future<void> setHabitArchived(Habit h, bool archived) async {
+    h.archived = archived;
+    await saveHabit(h);
+  }
+
+  Future<void> deleteHabit(Habit h) async {
+    habits.remove(h);
+    habitDone.remove(h.id);
+    notifyListeners();
+    await db.delete('habit_log', where: 'habitId = ?', whereArgs: [h.id]);
+    await db.delete('habit', where: 'id = ?', whereArgs: [h.id]);
+    _scheduleReminderSync();
+  }
+
+  /// One tap marks done, a second tap undoes. Memory first, then disk.
+  Future<void> toggleHabit(Habit h, DateTime day) async {
+    final key = dateKey(day);
+    final set = habitDone.putIfAbsent(h.id!, () => <String>{});
+    final nowDone = !set.contains(key);
+    if (nowDone) {
+      set.add(key);
+    } else {
+      set.remove(key);
+    }
+    notifyListeners();
+    if (nowDone) {
+      await db.insert('habit_log', {'habitId': h.id, 'date': key, 'done': 1},
+          conflictAlgorithm: ConflictAlgorithm.replace);
+    } else {
+      await db.delete('habit_log', where: 'habitId = ? AND date = ?', whereArgs: [h.id, key]);
+    }
+    _scheduleReminderSync();
+  }
+
+  Future<void> markHabitDone(Habit h, DateTime day) async {
+    if (!isHabitDoneOn(h, day)) await toggleHabit(h, day);
+  }
+
+  // ---------------------------------------------------------------- tasks
+
+  TaskItem? taskById(int? id) {
+    for (final t in tasks) {
+      if (t.id == id) return t;
+    }
+    return null;
+  }
+
+  static int _compareToday(TaskItem a, TaskItem b) {
+    final p = b.priority.index.compareTo(a.priority.index);
+    if (p != 0) return p;
+    final at = a.dueTime ?? 24 * 60;
+    final bt = b.dueTime ?? 24 * 60;
+    if (at != bt) return at.compareTo(bt);
+    return a.createdAt.compareTo(b.createdAt);
+  }
+
+  /// Unfinished past-due tasks, oldest first.
+  List<TaskItem> get overdueTasks {
+    final today = todayKey();
+    final list = tasks
+        .where((t) => !t.isDone && t.dueDate != null && t.dueDate!.compareTo(today) < 0)
+        .toList()
+      ..sort((a, b) {
+        final d = a.dueDate!.compareTo(b.dueDate!);
+        return d != 0 ? d : _compareToday(a, b);
+      });
+    return list;
+  }
+
+  /// Open tasks due today or without a date, by priority then due time.
+  List<TaskItem> get todayOpenTasks {
+    final today = todayKey();
+    return tasks.where((t) => !t.isDone && (t.dueDate == null || t.dueDate == today)).toList()
+      ..sort(_compareToday);
+  }
+
+  /// Tasks finished today that belonged on today's list.
+  List<TaskItem> get todayCompletedTasks {
+    final today = todayKey();
+    return tasks
+        .where((t) =>
+            t.isDone &&
+            t.completedAt!.startsWith(today) &&
+            (t.dueDate == null || t.dueDate!.compareTo(today) <= 0))
+        .toList()
+      ..sort((a, b) => a.completedAt!.compareTo(b.completedAt!));
+  }
+
+  List<TaskItem> get upcomingTasks {
+    final today = todayKey();
+    return tasks.where((t) => !t.isDone && t.dueDate != null && t.dueDate!.compareTo(today) > 0).toList()
+      ..sort((a, b) {
+        final d = a.dueDate!.compareTo(b.dueDate!);
+        return d != 0 ? d : _compareToday(a, b);
+      });
+  }
+
+  List<TaskItem> get completedTasks =>
+      tasks.where((t) => t.isDone).toList()..sort((a, b) => b.completedAt!.compareTo(a.completedAt!));
+
+  Future<TaskItem> saveTask(TaskItem t) async {
+    if (t.id == null) {
+      final map = t.toMap()..remove('id');
+      t.id = await db.insert('task', map);
+      tasks.add(t);
+    } else {
+      await db.update('task', t.toMap(), where: 'id = ?', whereArgs: [t.id]);
+    }
+    notifyListeners();
+    _scheduleReminderSync();
+    return t;
+  }
+
+  Future<void> setTaskDone(TaskItem t, bool done) async {
+    t.completedAt = done ? DateTime.now().toIso8601String() : null;
+    notifyListeners();
+    await db.update('task', {'completedAt': t.completedAt}, where: 'id = ?', whereArgs: [t.id]);
+    _scheduleReminderSync();
+  }
+
+  Future<void> deleteTask(TaskItem t) async {
+    tasks.remove(t);
+    notifyListeners();
+    await db.delete('task', where: 'id = ?', whereArgs: [t.id]);
+    _scheduleReminderSync();
+  }
+
+  /// Re-inserts a deleted task with its original id (Undo).
+  Future<void> restoreTask(TaskItem t) async {
+    tasks.add(t);
+    notifyListeners();
+    await db.insert('task', t.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    _scheduleReminderSync();
+  }
+
+  // ---------------------------------------------------------------- chores
+
+  List<Chore> choresOf(ChoreList l) => chores.where((c) => c.listId == l.id).toList()
+    ..sort((a, b) => a.sortOrder != b.sortOrder ? a.sortOrder.compareTo(b.sortOrder) : (a.id ?? 0).compareTo(b.id ?? 0));
+
+  List<ChoreList> get choreListsToday {
+    final wd = DateTime.now().weekday;
+    return choreLists.where((l) => hasWeekday(l.weekdays, wd)).toList();
+  }
+
+  ChoreWeekSummary? lastWeekSummary(ChoreList l) {
+    final key = dateKey(addDays(weekStartOf(DateTime.now(), weekStartDay), -7));
+    for (final s in choreSummaries) {
+      if (s.listId == l.id && s.weekStartDate == key) return s;
+    }
+    return null;
+  }
+
+  Future<ChoreList> saveChoreList(ChoreList l) async {
+    if (l.id == null) {
+      l.sortOrder = choreLists.length;
+      final map = l.toMap()..remove('id');
+      l.id = await db.insert('chore_list', map);
+      choreLists.add(l);
+    } else {
+      await db.update('chore_list', l.toMap(), where: 'id = ?', whereArgs: [l.id]);
+    }
+    notifyListeners();
+    _scheduleReminderSync();
+    return l;
+  }
+
+  Future<void> deleteChoreList(ChoreList l) async {
+    choreLists.remove(l);
+    chores.removeWhere((c) => c.listId == l.id);
+    choreSummaries.removeWhere((s) => s.listId == l.id);
+    notifyListeners();
+    await db.transaction((txn) async {
+      await txn.delete('chore', where: 'listId = ?', whereArgs: [l.id]);
+      await txn.delete('chore_week_summary', where: 'listId = ?', whereArgs: [l.id]);
+      await txn.delete('chore_list', where: 'id = ?', whereArgs: [l.id]);
+    });
+    _scheduleReminderSync();
+  }
+
+  Future<Chore> addChore(ChoreList l, String title) async {
+    final existing = choresOf(l);
+    final c = Chore(
+      listId: l.id!,
+      title: title.trim(),
+      sortOrder: existing.isEmpty ? 0 : existing.last.sortOrder + 1,
+    );
+    final map = c.toMap()..remove('id');
+    c.id = await db.insert('chore', map);
+    chores.add(c);
+    notifyListeners();
+    _scheduleReminderSync();
+    return c;
+  }
+
+  Future<void> renameChore(Chore c, String title) async {
+    c.title = title.trim();
+    notifyListeners();
+    await db.update('chore', {'title': c.title}, where: 'id = ?', whereArgs: [c.id]);
+  }
+
+  Future<void> deleteChore(Chore c) async {
+    chores.remove(c);
+    notifyListeners();
+    await db.delete('chore', where: 'id = ?', whereArgs: [c.id]);
+    _scheduleReminderSync();
+  }
+
+  Future<void> toggleChore(Chore c) async {
+    c.doneThisWeek = !c.doneThisWeek;
+    notifyListeners();
+    await db.update('chore', {'doneThisWeek': c.doneThisWeek ? 1 : 0},
+        where: 'id = ?', whereArgs: [c.id]);
+    _scheduleReminderSync();
+  }
+
+  Future<void> reorderChores(ChoreList l, int oldIndex, int newIndex) async {
+    final items = choresOf(l);
+    final moved = items.removeAt(oldIndex);
+    items.insert(newIndex, moved);
+    for (var i = 0; i < items.length; i++) {
+      items[i].sortOrder = i;
+    }
+    notifyListeners();
+    final batch = db.batch();
+    for (final c in items) {
+      batch.update('chore', {'sortOrder': c.sortOrder}, where: 'id = ?', whereArgs: [c.id]);
+    }
+    await batch.commit(noResult: true);
+  }
+
+  // ---------------------------------------------------------------- focus
+
+  int focusMinutesOn(DateTime day) {
+    final key = dateKey(day);
+    return focusSessions.where((s) => s.dateKeyValue == key).fold(0, (a, s) => a + s.durationMin);
+  }
+
+  /// Saves a finished session once (sessions are keyed by their start time).
+  Future<void> logFocusSession(FocusSession s) async {
+    if (focusSessions.any((e) => e.startedAt == s.startedAt)) return;
+    final map = s.toMap()..remove('id');
+    s.id = await db.insert('focus_session', map);
+    focusSessions.add(s);
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- today
+
+  /// (done, total) across today's habits, tasks and chores.
+  (int, int) get todayProgress {
+    final now = DateTime.now();
+    var done = 0;
+    var total = 0;
+    for (final h in habitsDueToday) {
+      total++;
+      if (isHabitDoneOn(h, now)) done++;
+    }
+    final open = overdueTasks.length + todayOpenTasks.length;
+    final finished = todayCompletedTasks.length;
+    total += open + finished;
+    done += finished;
+    for (final l in choreListsToday) {
+      final items = choresOf(l);
+      total += items.length;
+      done += items.where((c) => c.doneThisWeek).length;
+    }
+    return (done, total);
+  }
+
+  bool get isEmpty => habits.isEmpty && tasks.isEmpty && choreLists.isEmpty;
+
+  // ---------------------------------------------------------------- stats
+
+  /// Habit completion % between [from] and [to]; null if nothing expected.
+  double? habitCompletionPct(DateTime from, DateTime to) {
+    var done = 0;
+    var expected = 0;
+    for (final h in activeHabits) {
+      final (d, e) = habitCompletion(h, doneDatesFor(h), from, to);
+      done += d;
+      expected += e;
+    }
+    return expected == 0 ? null : done / expected;
+  }
+
+  double? choreCompletionThisWeek() {
+    var done = 0;
+    var total = 0;
+    for (final l in choreLists) {
+      final items = choresOf(l);
+      total += items.length;
+      done += items.where((c) => c.doneThisWeek).length;
+    }
+    return total == 0 ? null : done / total;
+  }
+
+  /// Chore completion for weeks that started this calendar month, including
+  /// the current week.
+  double? choreCompletionThisMonth() {
+    final now = DateTime.now();
+    final monthStart = DateTime(now.year, now.month, 1);
+    final currentWeek = dateKey(weekStartOf(now, weekStartDay));
+    var done = 0;
+    var total = 0;
+    for (final s in choreSummaries) {
+      if (s.weekStartDate == currentWeek) continue;
+      final d = parseDateKey(s.weekStartDate);
+      if (!d.isBefore(monthStart) && choreLists.any((l) => l.id == s.listId)) {
+        done += s.done;
+        total += s.total;
+      }
+    }
+    for (final l in choreLists) {
+      final items = choresOf(l);
+      total += items.length;
+      done += items.where((c) => c.doneThisWeek).length;
+    }
+    return total == 0 ? null : done / total;
+  }
+
+  /// Number of things still open today (for the evening nudge).
+  int get remainingToday {
+    final (done, total) = todayProgress;
+    return total - done;
+  }
+
+  // ---------------------------------------------------------------- backup
+
+  Future<Map<String, Object?>> exportData() async {
+    final data = <String, Object?>{};
+    for (final t in AppDatabase.tables) {
+      var rows = await db.query(t);
+      if (t == 'meta') {
+        rows = rows.where((r) => r['key'] != 'adsRemoved').toList();
+      }
+      data[t] = rows;
+    }
+    return {
+      'app': 'habit_builder',
+      'formatVersion': 1,
+      'schemaVersion': AppDatabase.schemaVersion,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'tables': data,
+    };
+  }
+
+  /// Replaces all data with [json] (validated first). Throws FormatException.
+  Future<void> importData(Map<String, Object?> json) async {
+    if (json['app'] != 'habit_builder' || json['tables'] is! Map) {
+      throw const FormatException('This file is not a Habit Builder backup.');
+    }
+    final tablesJson = (json['tables'] as Map).cast<String, Object?>();
+    final keepAdsRemoved = _meta['adsRemoved'];
+    await db.transaction((txn) async {
+      for (final t in AppDatabase.tables.reversed) {
+        await txn.delete(t);
+      }
+      for (final t in AppDatabase.tables) {
+        final rows = tablesJson[t];
+        if (rows is! List) continue;
+        for (final r in rows) {
+          if (r is! Map) continue;
+          final row = r.cast<String, Object?>();
+          if (t == 'meta' && row['key'] == 'adsRemoved') continue;
+          await txn.insert(t, row, conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+      }
+      if (keepAdsRemoved != null) {
+        await txn.insert('meta', {'key': 'adsRemoved', 'value': keepAdsRemoved},
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+    });
+    await load();
+  }
+}

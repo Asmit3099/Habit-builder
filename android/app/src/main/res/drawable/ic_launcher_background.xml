@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Teal-to-green diagonal gradient. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:startColor="#FF00695C"
+        android:centerColor="#FF00897B"
+        android:endColor="#FF43A047"
+        android:type="linear" />
+</shape>
