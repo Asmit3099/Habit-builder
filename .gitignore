@@ -56,3 +56,6 @@ key.properties
 # Local build logs
 build_log*.txt
 build_apk_log*.txt
+
+# Test APKs for sideloading
+/release_apk/

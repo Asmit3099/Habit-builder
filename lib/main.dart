@@ -5,8 +5,6 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'data/app_state.dart';
 import 'data/database.dart';
-import 'services/ads.dart';
-import 'services/billing.dart';
 import 'services/focus_timer.dart';
 import 'services/notifications.dart';
 
@@ -24,25 +22,19 @@ Future<void> main() async {
 
   final timer = FocusTimerController(state);
   await timer.init();
-  final billing = BillingService(state);
 
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: state),
         ChangeNotifierProvider.value(value: timer),
-        ChangeNotifierProvider.value(value: billing),
       ],
       child: const _Lifecycle(child: HabitBuilderApp()),
     ),
   );
 
-  // Network-dependent setup runs after the first frame so cold start stays fast.
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    NotificationService.syncAll(state);
-    billing.init();
-    if (!state.adsRemoved) AdsService.init();
-  });
+  // Reminder sync runs after the first frame so cold start stays fast.
+  WidgetsBinding.instance.addPostFrameCallback((_) => NotificationService.syncAll(state));
 }
 
 /// Re-checks the date (weekly chore reset, Today list) when the app resumes.

@@ -1,10 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Ads (AdMob) and Play Billing are the only things that go online. -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
+    <!-- No INTERNET permission: the app never goes online (v1 has no ads).
+         Some plugins merge in AD_ID; remove it so Play sees no advertising ID use. -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
 
     <!-- Reminders (REM-1..5) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -48,12 +47,6 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-
-        <!-- AdMob app ID. This is Google's TEST app ID: replace it with your
-             own from AdMob before publishing (see lib/config.dart). -->
-        <meta-data
-            android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
 
         <!-- Scheduled reminders, rescheduled after reboot and app update (REM-4). -->
         <receiver

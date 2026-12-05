@@ -385,7 +385,12 @@ class FocusTimerController extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<String?> start() async {
     if (state.isActive) return null;
-    await NotificationService.requestNotificationPermission();
+    // The permission dialog pauses the activity; don't let a slow or lost
+    // answer block the timer, and don't start twice if Start was tapped again.
+    await NotificationService.requestNotificationPermission()
+        .timeout(const Duration(seconds: 30), onTimeout: () {})
+        .catchError((Object _) {});
+    if (state.isActive) return null;
     final now = nowMs;
     state.start(now);
     state.alarmScheduled = state.isStopwatch

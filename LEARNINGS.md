@@ -86,6 +86,27 @@ Format: **Problem** → **Fix** → **Avoid next time**
 - Taps right after a navigation can land on the next screen (the timer opened slowly, and a second tap opened the link picker). Wait 3–4 s after navigating, and use `uiautomator dump` to find button bounds.
 - Cold start measured 7.7 s on this emulator (SwiftShader GPU). Measure the PRD's 1.5 s target on a real phone, not here.
 
+## Editing and store prep
+
+### 15. Bash heredocs holding Dart code fail with "unexpected EOF while looking for matching `'`"
+- **Problem:** a `python - <<'PYEOF' ... PYEOF` command containing Dart strings with quotes and `\'` broke in the Bash tool, even with a quoted heredoc delimiter, so the whole batch of edits was lost.
+- **Fix:** write the Python edit script to the scratchpad with the Write tool, then run `python <path>`. Make the script print `MISSING` for any old text it can't find instead of asserting, so one stale anchor doesn't block the rest.
+- **Avoid:** use the Edit tool or a script file for multi-line code edits; never inline large code in a shell heredoc.
+
+### 16. Removing ads: also strip what the ad SDK merges into the manifest
+- **Problem:** dropping `google_mobile_ads` from pubspec leaves other plugins that can still merge `com.google.android.gms.permission.AD_ID` into the final manifest, and Play then asks for an Advertising ID declaration.
+- **Fix:** `<uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />` (with `xmlns:tools` on `<manifest>`), and remove `INTERNET` when nothing needs it.
+- **Avoid:** after removing an SDK, check the merged manifest (`build/app/intermediates/merged_manifests/release/.../AndroidManifest.xml`) for leftover permissions. Fewer SDKs make the Data safety form "No data collected".
+
+### 17. Docs drift when features are removed
+- **Problem:** after the ads were removed, the in-app Privacy dialog, privacy-policy.html and README still described AdMob and billing.
+- **Fix/Avoid:** when a feature is removed, grep the repo (`grep -rni "admob\|ads\|billing" lib docs README.md`) and update every user-facing text in the same change.
+
+### 18. First "Start" tap did nothing when the notification-permission dialog appeared
+- **Problem:** on a fresh install, `FocusTimerController.start()` awaited `requestNotificationsPermission()`. While the system dialog was up, the timer never started on that tap, and a second tap could have started it twice.
+- **Fix:** add a timeout and `catchError` to the permission await, then re-check `state.isActive` before starting.
+- **Avoid:** any `await` on a system dialog before a state change needs a timeout and a re-check of the state afterwards. Test first-run flows on a **fresh install** (uninstall first), because permissions granted earlier hide this.
+
 ## Process lessons (what to do differently from the start)
 
 1. **Verify on a device before saying "done".** The first "final output" `.aab` crashed on launch.

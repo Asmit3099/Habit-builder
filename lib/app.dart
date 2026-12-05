@@ -17,7 +17,34 @@ class HabitBuilderApp extends StatelessWidget {
         useMaterial3: true,
         visualDensity: VisualDensity.standard,
         materialTapTargetSize: MaterialTapTargetSize.padded,
-        snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+        appBarTheme: AppBarTheme(
+          backgroundColor: scheme.surface,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 2,
+        ),
+        cardTheme: CardThemeData(
+          elevation: 0,
+          color: scheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        ),
+        bottomSheetTheme: const BottomSheetThemeData(
+          showDragHandle: true,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+        ),
+        floatingActionButtonTheme: FloatingActionButtonThemeData(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: scheme.surfaceContainer,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        ),
+        snackBarTheme: SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {TargetPlatform.android: PredictiveBackPageTransitionsBuilder()},
+        ),
       );
 
   @override

@@ -7,6 +7,7 @@ import '../data/app_state.dart';
 import '../models/models.dart';
 import '../services/focus_timer.dart';
 import '../services/timer_state.dart';
+import '../ui/celebration.dart';
 import '../ui/common.dart';
 
 /// Opens the focus timer, optionally linked to a habit or task (TIME-4).
@@ -84,13 +85,21 @@ class TimerScreen extends StatelessWidget {
                       alignment: Alignment.center,
                       children: [
                         SizedBox.expand(
-                          child: CircularProgressIndicator(
-                            value: s.isStopwatch
-                                ? (s.elapsedSec(now) % 3600) / 3600
-                                : 1 - s.progress(now),
-                            strokeWidth: 10,
-                            backgroundColor: scheme.surfaceContainerHighest,
-                            semanticsLabel: 'Timer progress',
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween(
+                              end: s.isStopwatch
+                                  ? (s.elapsedSec(now) % 3600) / 3600
+                                  : 1 - s.progress(now),
+                            ),
+                            duration: Duration(milliseconds: s.status == TimerStatus.running ? 1000 : 300),
+                            builder: (context, v, _) => CircularProgressIndicator(
+                              value: v,
+                              strokeWidth: 12,
+                              strokeCap: StrokeCap.round,
+                              backgroundColor: scheme.surfaceContainerHighest,
+                              color: s.isFocusPhase ? scheme.primary : scheme.tertiary,
+                              semanticsLabel: 'Timer progress',
+                            ),
                           ),
                         ),
                         Semantics(
@@ -174,6 +183,7 @@ class _Controls extends StatelessWidget {
             icon: const Icon(Icons.play_arrow),
             label: Text(s.mode == TimerMode.pomodoro && !s.isFocusPhase ? 'Start break' : 'Start'),
             onPressed: () async {
+              Haptics.light();
               final msg = await timer.start();
               if (msg != null && context.mounted) showSnack(context, msg);
             },
@@ -198,14 +208,20 @@ class _Controls extends StatelessWidget {
             style: big,
             icon: const Icon(Icons.pause),
             label: const Text('Pause'),
-            onPressed: timer.pause,
+            onPressed: () {
+              Haptics.light();
+              timer.pause();
+            },
           )
         else
           FilledButton.icon(
             style: big,
             icon: const Icon(Icons.play_arrow),
             label: const Text('Resume'),
-            onPressed: timer.resume,
+            onPressed: () {
+              Haptics.light();
+              timer.resume();
+            },
           ),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(minimumSize: const Size(120, 56)),

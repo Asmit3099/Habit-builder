@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../logic/chore_reset.dart';
 import '../logic/streaks.dart';
+import '../ui/celebration.dart' show Haptics;
 import '../models/models.dart';
 import '../utils/dates.dart';
 import 'database.dart';
@@ -110,6 +111,13 @@ class AppState extends ChangeNotifier {
   bool get onboarded => _metaBool('onboarded', false);
   Future<void> setOnboarded() => setMeta('onboarded', '1');
 
+  bool get hapticsEnabled => _metaBool('haptics', true);
+  Future<void> setHapticsEnabled(bool v) async {
+    Haptics.enabled = v;
+    await setMeta('haptics', v ? '1' : '0');
+  }
+
+  /// Kept for the future "Remove ads" purchase (no ads in v1).
   bool get adsRemoved => _metaBool('adsRemoved', false);
   Future<void> setAdsRemoved(bool v) => setMeta('adsRemoved', v ? '1' : '0');
 
@@ -136,6 +144,7 @@ class AppState extends ChangeNotifier {
         (await db.query('focus_session', orderBy: 'startedAt')).map(FocusSession.fromMap).toList();
 
     await runWeeklyResetIfNeeded(notify: false);
+    Haptics.enabled = hapticsEnabled;
     loaded = true;
     _armMidnightTimer();
     notifyListeners();
@@ -221,6 +230,46 @@ class AppState extends ChangeNotifier {
     return activeHabits.where((h) => isDueToday(h, doneDatesFor(h), now, weekStartDay)).toList();
   }
 
+  /// Habits shown for [day] in the Today week strip (any day of this week).
+  List<Habit> habitsDueOn(DateTime day) {
+    final d = dateOnly(day);
+    if (d == dateOnly(DateTime.now())) return habitsDueToday;
+    return activeHabits
+        .where((h) => !parseDateKey(h.createdAt).isAfter(d) || doneDatesFor(h).contains(dateKey(d)))
+        .where((h) => h.isScheduledOn(d) || doneDatesFor(h).contains(dateKey(d)))
+        .toList();
+  }
+
+  /// (done, total) of habits for [day].
+  (int, int) habitProgressOn(DateTime day) {
+    final list = habitsDueOn(day);
+    return (list.where((h) => isHabitDoneOn(h, day)).length, list.length);
+  }
+
+  /// Last 7 days for a habit, oldest first: true done, false missed, null n/a.
+  List<bool?> last7(Habit h) {
+    final today = DateTime.now();
+    return [
+      for (var i = 6; i >= 0; i--)
+        switch (dayStatus(h, doneDatesFor(h), addDays(today, -i), today, weekStartDay)) {
+          DayStatus.done => true,
+          DayStatus.missed => false,
+          _ => null,
+        },
+    ];
+  }
+
+  /// Set when a tick reaches a streak milestone; the UI celebrates it once.
+  ({String habit, int count, bool weeks})? _milestone;
+  ({String habit, int count, bool weeks})? takeMilestone() {
+    final m = _milestone;
+    _milestone = null;
+    return m;
+  }
+
+  static const _dayMilestones = {3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365};
+  static const _weekMilestones = {2, 4, 8, 12, 26, 52};
+
   Habit? habitById(int? id) {
     for (final h in habits) {
       if (h.id == id) return h;
@@ -263,6 +312,12 @@ class AppState extends ChangeNotifier {
     final nowDone = !set.contains(key);
     if (nowDone) {
       set.add(key);
+      if (key == todayKey()) {
+        final s = streakFor(h);
+        if ((s.inWeeks ? _weekMilestones : _dayMilestones).contains(s.current)) {
+          _milestone = (habit: h.name, count: s.current, weeks: s.inWeeks);
+        }
+      }
     } else {
       set.remove(key);
     }

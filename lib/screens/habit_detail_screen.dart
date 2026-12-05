@@ -91,10 +91,13 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: color.withValues(alpha: 0.16),
-                child: Icon(habitIcon(habit.icon), color: color, size: 28),
+              Hero(
+                tag: 'habit-icon-${habit.id}',
+                child: CircleAvatar(
+                  radius: 26,
+                  backgroundColor: color.withValues(alpha: 0.16),
+                  child: Icon(habitIcon(habit.icon), color: color, size: 28),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -124,6 +127,8 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
               _StatCard(label: 'Total', value: '${done.length}', unit: 'times'),
             ],
           ),
+          const SizedBox(height: 12),
+          _Encouragement(current: streak.current, best: streak.best, weeks: streak.inWeeks, color: color),
           if (!habit.archived) ...[
             const SizedBox(height: 12),
             OutlinedButton.icon(
@@ -200,6 +205,10 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    // "1 day", not "1 days".
+    final unit = value == '1' && this.unit.endsWith('s')
+        ? this.unit.substring(0, this.unit.length - 1)
+        : this.unit;
     return Expanded(
       child: Card(
         margin: EdgeInsets.zero,
@@ -376,6 +385,52 @@ class _HeatmapLegend extends StatelessWidget {
         item(box(scheme.errorContainer, Icons.close, scheme.onErrorContainer), 'Missed'),
         item(box(null, null, scheme.onSurface), 'Not scheduled'),
       ],
+    );
+  }
+}
+
+/// Positive streak copy: lead with what was achieved, never "you lost".
+class _Encouragement extends StatelessWidget {
+  const _Encouragement({required this.current, required this.best, required this.weeks, required this.color});
+
+  final int current;
+  final int best;
+  final bool weeks;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = weeks ? 'week' : 'day';
+    String plural(int n) => n == 1 ? unit : '${unit}s';
+    final String text;
+    final IconData icon;
+    if (current == 0 && best == 0) {
+      text = 'Every streak starts with one tick. Today is a great day to begin.';
+      icon = Icons.rocket_launch_outlined;
+    } else if (current == 0) {
+      text = 'You once showed up $best ${plural(best)} in a row. One tick starts your next run.';
+      icon = Icons.replay_rounded;
+    } else if (current >= best) {
+      text = 'Personal best! $current ${plural(current)} in a row and counting.';
+      icon = Icons.emoji_events_outlined;
+    } else {
+      final gap = best - current;
+      text = '$current ${plural(current)} strong. $gap more to beat your best of $best.';
+      icon = Icons.trending_up_rounded;
+    }
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: color),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text)),
+        ],
+      ),
     );
   }
 }

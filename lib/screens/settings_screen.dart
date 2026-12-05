@@ -4,9 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../data/app_state.dart';
-import '../services/ads.dart';
 import '../services/backup.dart';
-import '../services/billing.dart';
 import '../services/notifications.dart';
 import '../ui/common.dart';
 import '../utils/dates.dart';
@@ -18,7 +16,6 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final billing = context.watch<BillingService>();
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
@@ -33,6 +30,13 @@ class SettingsScreen extends StatelessWidget {
               RadioListTile(value: ThemeMode.light, title: Text('Light')),
               RadioListTile(value: ThemeMode.dark, title: Text('Dark')),
             ]),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.vibration),
+            title: const Text('Haptic feedback'),
+            subtitle: const Text('Gentle vibration when you tick things off'),
+            value: state.hapticsEnabled,
+            onChanged: state.setHapticsEnabled,
           ),
           const SectionHeader('Week'),
           ListTile(
@@ -172,42 +176,6 @@ class SettingsScreen extends StatelessWidget {
             subtitle: const Text('Replaces all current data with the backup file'),
             onTap: () => _import(context, state),
           ),
-          const SectionHeader('Ads'),
-          if (state.adsRemoved)
-            const ListTile(
-              leading: Icon(Icons.verified_outlined),
-              title: Text('Ads removed'),
-              subtitle: Text('Thank you for supporting Habit Builder!'),
-            )
-          else
-            ListTile(
-              leading: const Icon(Icons.block),
-              title: Text('Remove ads · ${billing.priceLabel}'),
-              subtitle: Text(billing.error ?? 'One-time purchase. Ads disappear for good.'),
-              trailing: billing.busy
-                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.chevron_right),
-              onTap: billing.busy ? null : billing.buyRemoveAds,
-            ),
-          if (!state.adsRemoved)
-            ListTile(
-              leading: const Icon(Icons.refresh),
-              title: const Text('Restore purchase'),
-              onTap: () async {
-                await billing.restore();
-                if (context.mounted) showSnack(context, 'Checking Google Play for your purchase…');
-              },
-            ),
-          FutureBuilder<bool>(
-            future: AdsService.privacyOptionsRequired(),
-            builder: (context, snap) => snap.data == true
-                ? ListTile(
-                    leading: const Icon(Icons.privacy_tip_outlined),
-                    title: const Text('Ad privacy choices'),
-                    onTap: AdsService.showPrivacyOptions,
-                  )
-                : const SizedBox.shrink(),
-          ),
           const SectionHeader('About'),
           ListTile(
             leading: const Icon(Icons.shield_outlined),
@@ -221,8 +189,8 @@ class SettingsScreen extends StatelessWidget {
                   child: Text(
                     'Habit Builder has no account and no server. Your habits, tasks, chores and '
                     'focus history are stored only on this device and in your own Android backup.\n\n'
-                    'The free version shows ads from Google AdMob, which may use your device\'s '
-                    'advertising ID to show and measure ads. Buying "Remove ads" turns ads off.\n\n'
+                    'The app does not use the internet, shows no ads and contains no analytics '
+                    'or tracking.\n\n'
                     'Full policy: ${AppConfig.privacyPolicyUrl}',
                   ),
                 ),

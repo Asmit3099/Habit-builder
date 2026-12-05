@@ -50,7 +50,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
               ),
             )
           : ListView(
-              padding: const EdgeInsets.only(bottom: 96),
+              padding: const EdgeInsets.only(top: 4, bottom: 96),
               children: [
                 for (final h in active) HabitTile(habit: h),
                 if (archived.isNotEmpty)
@@ -80,28 +80,71 @@ class HabitTile extends StatelessWidget {
     final done = state.isHabitDoneOn(habit, now);
     final streak = state.streakFor(habit);
     final color = Color(habit.color);
-    return ListTile(
-      contentPadding: const EdgeInsets.only(left: 16, right: 4),
-      leading: CircleAvatar(
-        backgroundColor: color.withValues(alpha: 0.16),
-        child: Icon(habitIcon(habit.icon), color: color),
-      ),
-      title: Text(habit.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        '${habit.scheduleLabel(state.weekStartDay)} · '
-        '${streak.current}${streak.unit} streak · best ${streak.best}${streak.unit}',
-      ),
-      trailing: showTick
-          ? TickButton(
-              done: done,
-              color: color,
-              label: done ? '${habit.name}, done today. Tap to undo' : 'Mark ${habit.name} done',
-              onTap: () => state.toggleHabit(habit, now),
-            )
-          : const Icon(Icons.archive_outlined),
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => HabitDetailScreen(habitId: habit.id!)),
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      child: Material(
+        color: done ? color.withValues(alpha: 0.12) : scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => HabitDetailScreen(habitId: habit.id!)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+            child: Row(
+              children: [
+                Hero(
+                  tag: 'habit-icon-${habit.id}',
+                  child: CircleAvatar(
+                    radius: 22,
+                    backgroundColor: color.withValues(alpha: 0.18),
+                    child: Icon(habitIcon(habit.icon), color: color),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(habit.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 2),
+                      Text(habit.scheduleLabel(state.weekStartDay),
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          WeekDots(statuses: state.last7(habit), color: color),
+                          StreakChip(count: streak.current, unit: streak.unit),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (showTick)
+                  TickButton(
+                    done: done,
+                    color: color,
+                    label: done ? '${habit.name}, done today. Tap to undo' : 'Mark ${habit.name} done',
+                    onTap: () => state.toggleHabit(habit, now),
+                  )
+                else
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Icon(Icons.archive_outlined, semanticLabel: 'Archived'),
+                  ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -128,6 +128,27 @@ class ChoreListCard extends StatelessWidget {
                 ],
               ),
             ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 250),
+              child: items.isNotEmpty && done == items.length
+                  ? Container(
+                      margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: t.colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(children: [
+                        Icon(Icons.emoji_events_outlined, color: t.colorScheme.onPrimaryContainer),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text('All done this week! Ticks reset at the start of next week.',
+                              style: TextStyle(color: t.colorScheme.onPrimaryContainer)),
+                        ),
+                      ]),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
               child: Text(

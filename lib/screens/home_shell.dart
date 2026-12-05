@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
 import '../models/models.dart';
-import '../services/ads.dart';
 import '../services/focus_timer.dart';
+import '../ui/celebration.dart';
 import '../ui/common.dart';
 import 'chores_screen.dart';
 import 'habits_screen.dart';
@@ -23,6 +23,8 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   late final FocusTimerController _timer;
+  late final AppState _app;
+  bool _wasAllDone = false;
 
   static const _pages = [
     TodayScreen(),
@@ -37,13 +39,47 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     _timer = context.read<FocusTimerController>();
     _timer.addListener(_onTimer);
+    _app = context.read<AppState>();
+    _wasAllDone = _allDoneToday();
+    _app.addListener(_onApp);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onTimer());
   }
 
   @override
   void dispose() {
     _timer.removeListener(_onTimer);
+    _app.removeListener(_onApp);
     super.dispose();
+  }
+
+  bool _allDoneToday() {
+    final (done, total) = _app.todayProgress;
+    return total > 0 && done == total;
+  }
+
+  /// Celebrates streak milestones and finishing everything for today.
+  void _onApp() {
+    if (!mounted) return;
+    final m = _app.takeMilestone();
+    final allDone = _allDoneToday();
+    final justFinished = allDone && !_wasAllDone;
+    _wasAllDone = allDone;
+    if (m != null) {
+      final unit = m.weeks ? 'week' : 'day';
+      showCelebration(
+        context,
+        icon: Icons.local_fire_department_rounded,
+        title: '${m.count}-$unit streak!',
+        message: 'You showed up for "${m.habit}" ${m.count} ${unit}s in a row. Keep it going.',
+      );
+    } else if (justFinished) {
+      showCelebration(
+        context,
+        icon: Icons.emoji_events_rounded,
+        title: 'All done for today!',
+        message: 'Every habit, task and chore for today is ticked off.',
+      );
+    }
   }
 
   /// TIME-4 and phase-end messages, shown wherever the user is in the app.
@@ -85,11 +121,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: IndexedStack(index: _index, children: _pages),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const BannerAdSlot(),
-          NavigationBar(
+      bottomNavigationBar: NavigationBar(
             selectedIndex: _index,
             onDestinationSelected: (i) => setState(() => _index = i),
             destinations: const [
@@ -99,8 +131,6 @@ class _HomeShellState extends State<HomeShell> {
               NavigationDestination(icon: Icon(Icons.cleaning_services_outlined), selectedIcon: Icon(Icons.cleaning_services), label: 'Chores'),
               NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights), label: 'Stats'),
             ],
-          ),
-        ],
       ),
     );
   }

@@ -1,0 +1,48 @@
+# Play Store listing (copy into Play Console > Main store listing)
+
+**App name (max 30):** Habit Builder
+
+**Short description (max 80):**
+Habits, to-dos, focus timer and weekly chores. Offline, no ads, no account.
+
+**Full description (max 4000):**
+
+Habit Builder keeps your daily habits, to-dos, focus sessions and weekly chores on one simple Today screen.
+
+TODAY AT A GLANCE
+• See everything due today with a progress ring that fills as you go
+• Tap a day in the week strip to look back and catch up on missed ticks
+• A little celebration when you finish the day
+
+HABITS THAT STICK
+• Tick a habit with one tap and feel it (satisfying animation + gentle haptics)
+• Daily, specific weekdays, or X times a week
+• Streaks that never break on your days off, plus milestones at 3, 7, 21, 30, 100 days and more
+• Last-7-days dots, a monthly history calendar and your personal best
+
+TO-DOS
+• Today, Upcoming and Completed lists
+• Due dates, priorities and reminders
+
+FOCUS TIMER
+• Pomodoro, countdown timer or stopwatch
+• Keeps running in the background with Pause/Stop in the notification
+• Link a session to a habit or task and track your focus minutes
+
+WEEKLY CHORES
+• Chore lists that reset automatically at the start of each week
+• See last week's score and celebrate a clean sweep
+
+PRIVATE BY DESIGN
+• Works fully offline: no account, no internet, no ads, no tracking
+• Your data stays on your phone; export a backup file whenever you like
+• Light and dark themes, Material You colours
+
+**Category:** Productivity
+**Tags:** Habit tracker, To-do list, Productivity, Pomodoro
+
+**Screenshots (in order):** `store_assets/screenshots/1_today.png` … `6_stats.png` (1080×1920)
+**Icon:** `store_assets/play_icon_512.png` · **Feature graphic:** `store_assets/feature_graphic_1024x500.png`
+
+**Release notes for v1.0.0:**
+First release: habits with streaks, to-dos, focus timer and weekly chore lists, all offline.
