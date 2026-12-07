@@ -78,32 +78,71 @@ class _StatsScreenState extends State<StatsScreen> {
                   Text('$focusTotal min total · ${(focusTotal / _days).round()} min/day average',
                       style: Theme.of(context).textTheme.bodyMedium),
                   const SizedBox(height: 12),
-                  SizedBox(
-                    height: 180,
-                    child: BarChart(days: focusDays, values: focusValues),
-                  ),
+                  if (focusTotal == 0)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Center(
+                        child: Column(
+                          children: [
+                            Icon(Icons.timer_outlined,
+                                size: 40, color: Theme.of(context).colorScheme.outline),
+                            const SizedBox(height: 8),
+                            Text('No focus sessions yet. Start one from Today.',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    SizedBox(
+                      height: 180,
+                      child: BarChart(days: focusDays, values: focusValues),
+                    ),
                 ],
               ),
             ),
           ),
           const SectionHeader('Best streaks'),
           if (top.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Add habits to see your best streaks.'),
+            const EmptyState(
+              icon: Icons.local_fire_department_rounded,
+              title: 'No streaks yet',
+              message: 'Add habits to see your best streaks.',
+            )
+          else
+            Card(
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < top.length; i++)
+                    Builder(builder: (context) {
+                      final h = top[i];
+                      final s = state.streakFor(h);
+                      const medals = [Color(0xFFFFD54F), Color(0xFFB0BEC5), Color(0xFFFFAB76)];
+                      final medal = i < 3 ? medals[i] : null;
+                      return ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: medal ?? Theme.of(context).colorScheme.surfaceContainerHighest,
+                          foregroundColor: medal != null
+                              ? const Color(0xDE000000)
+                              : Theme.of(context).colorScheme.onSurfaceVariant,
+                          child: Text('${i + 1}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                        title: Text(h.name),
+                        subtitle: Text('Current ${s.current}${s.unit}'),
+                        trailing: Text('${s.best}${s.unit}',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                            semanticsLabel: 'Best ${s.best}'),
+                      );
+                    }),
+                ],
+              ),
             ),
-          for (var i = 0; i < top.length; i++)
-            Builder(builder: (context) {
-              final h = top[i];
-              final s = state.streakFor(h);
-              return ListTile(
-                leading: CircleAvatar(child: Text('${i + 1}')),
-                title: Text(h.name),
-                subtitle: Text('Current ${s.current}${s.unit}'),
-                trailing: Text('${s.best}${s.unit}',
-                    style: Theme.of(context).textTheme.titleLarge, semanticsLabel: 'Best ${s.best}'),
-              );
-            }),
         ],
       ),
     );
@@ -157,6 +196,7 @@ class BarChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final maxV = values.fold(0, (a, b) => a > b ? a : b);
+    final today = dateOnly(DateTime.now());
     final dense = days.length > 10;
     return LayoutBuilder(builder: (context, c) {
       return Row(
@@ -179,7 +219,11 @@ class BarChart extends StatelessWidget {
                           heightFactor: maxV == 0 ? 0.0 : (values[i] / maxV).clamp(0.02, 1.0),
                           child: Container(
                             decoration: BoxDecoration(
-                              color: values[i] == 0 ? scheme.surfaceContainerHighest : scheme.primary,
+                              color: values[i] == 0
+                                  ? scheme.surfaceContainerHighest
+                                  : (dateOnly(days[i]) == today
+                                      ? scheme.primary
+                                      : scheme.primary.withValues(alpha: 0.55)),
                               borderRadius: BorderRadius.circular(4),
                             ),
                           ),

@@ -86,25 +86,32 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Text('Get started', style: t.textTheme.headlineSmall),
+          Text('Get started',
+              style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
-          Text('Pick a few starter habits (optional). You can change them any time.',
-              style: t.textTheme.bodyMedium),
+          Text(
+            _picked.isEmpty
+                ? 'Pick a few starter habits (optional). You can change them any time.'
+                : '${_picked.length} selected. You can change them any time.',
+            style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+          ),
           const SizedBox(height: 12),
           for (var i = 0; i < _starters.length; i++)
-            CheckboxListTile(
-              value: _picked.contains(i),
-              onChanged: (v) => setState(() => v! ? _picked.add(i) : _picked.remove(i)),
-              secondary: Icon(habitIcon(_starters[i].icon), color: Color(_starters[i].color)),
-              title: Text(_starters[i].name),
+            _StarterTile(
+              starter: _starters[i],
+              selected: _picked.contains(i),
+              onChanged: (v) => setState(() => v ? _picked.add(i) : _picked.remove(i)),
             ),
-          const Divider(),
-          CheckboxListTile(
-            value: _choreList,
-            onChanged: (v) => setState(() => _choreList = v!),
-            secondary: const Icon(Icons.cleaning_services_outlined),
-            title: const Text('Add a "Weekend chores" list'),
-            subtitle: const Text('Saturday and Sunday, with 5 common chores'),
+          const SizedBox(height: 8),
+          Card(
+            margin: EdgeInsets.zero,
+            child: CheckboxListTile(
+              value: _choreList,
+              onChanged: (v) => setState(() => _choreList = v!),
+              secondary: const Icon(Icons.cleaning_services_outlined),
+              title: const Text('Add a "Weekend chores" list'),
+              subtitle: const Text('Saturday and Sunday, with 5 common chores'),
+            ),
           ),
         ],
       ),
@@ -114,11 +121,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: last ? null : () => _page.jumpToPage(pages.length - 1),
-                child: Text(last ? '' : 'Skip'),
+            SizedBox(
+              height: 48,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: last
+                    ? null
+                    : TextButton(
+                        onPressed: () => _page.animateToPage(
+                          pages.length - 1,
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOut,
+                        ),
+                        child: const Text('Skip'),
+                      ),
               ),
             ),
             Expanded(
@@ -157,7 +173,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ? _finish
                         : () => _page.nextPage(
                             duration: const Duration(milliseconds: 250), curve: Curves.easeOut),
-                    child: Text(last ? 'Start' : 'Next'),
+                    child: Text(last
+                        ? (_picked.isEmpty ? 'Start empty' : 'Start with ${_picked.length}')
+                        : 'Next'),
                   ),
                 ],
               ),
@@ -179,22 +197,104 @@ class _InfoPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).height < 640;
+    final art = compact ? 112.0 : 168.0;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(32),
+      padding: EdgeInsets.all(compact ? 24 : 32),
       child: Column(
         children: [
-          const SizedBox(height: 32),
+          SizedBox(height: compact ? 8 : 32),
           Container(
-            width: 140,
-            height: 140,
-            decoration: BoxDecoration(color: t.colorScheme.primaryContainer, shape: BoxShape.circle),
-            child: Icon(icon, size: 72, color: t.colorScheme.onPrimaryContainer),
+            width: art,
+            height: art,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [t.colorScheme.primaryContainer, t.colorScheme.tertiaryContainer],
+              ),
+            ),
+            child: Icon(icon, size: art * 0.5, color: t.colorScheme.onPrimaryContainer),
           ),
-          const SizedBox(height: 32),
-          Text(title, style: t.textTheme.headlineSmall, textAlign: TextAlign.center),
+          SizedBox(height: compact ? 20 : 32),
+          Semantics(
+            header: true,
+            child: Text(title,
+                style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+                textAlign: TextAlign.center),
+          ),
           const SizedBox(height: 12),
-          Text(text, style: t.textTheme.bodyLarge, textAlign: TextAlign.center),
+          Text(text,
+              style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onSurfaceVariant),
+              textAlign: TextAlign.center),
         ],
+      ),
+    );
+  }
+}
+
+/// Selectable starter-habit card: coloured icon tile, name and a check.
+class _StarterTile extends StatelessWidget {
+  const _StarterTile({required this.starter, required this.selected, required this.onChanged});
+
+  final _Starter starter;
+  final bool selected;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = Color(starter.color);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: starter.name,
+        excludeSemantics: true,
+        child: Material(
+          color: selected ? scheme.primaryContainer : scheme.surfaceContainerLow,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(
+              color: selected ? scheme.primary : scheme.outlineVariant,
+              width: selected ? 2 : 1,
+            ),
+          ),
+          child: InkWell(
+            customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            onTap: () => onChanged(!selected),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 56),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(habitIcon(starter.icon), color: color),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(starter.name,
+                          style: const TextStyle(fontWeight: FontWeight.w600)),
+                    ),
+                    Icon(
+                      selected ? Icons.check_circle : Icons.circle_outlined,
+                      color: selected ? scheme.primary : scheme.outline,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

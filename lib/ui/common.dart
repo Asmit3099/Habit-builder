@@ -33,6 +33,9 @@ const Map<String, IconData> habitIcons = {
   'language': Icons.translate,
 };
 
+/// Check-mark colour that stays readable on any habit colour (e.g. yellow).
+Color onHabitColor(Color c) => c.computeLuminance() > 0.5 ? const Color(0xDE000000) : Colors.white;
+
 IconData habitIcon(String key) => habitIcons[key] ?? Icons.check_circle_outline;
 
 const List<int> habitColors = [
@@ -259,7 +262,7 @@ class _TickButtonState extends State<TickButton> with SingleTickerProviderStateM
                 duration: const Duration(milliseconds: 180),
                 transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
                 child: widget.done
-                    ? const Icon(Icons.check_rounded, key: ValueKey(1), size: 20, color: Colors.white)
+                    ? Icon(Icons.check_rounded, key: const ValueKey(1), size: 20, color: onHabitColor(c))
                     : const SizedBox(key: ValueKey(0)),
               ),
             ),
@@ -301,7 +304,7 @@ class WeekDots extends StatelessWidget {
                     ? Border.all(color: scheme.outlineVariant, width: 1)
                     : Border.all(color: color.withValues(alpha: s == true ? 1 : 0.45), width: 1.6),
               ),
-              child: s == true ? const Icon(Icons.check_rounded, size: 10, color: Colors.white) : null,
+              child: s == true ? Icon(Icons.check_rounded, size: 10, color: onHabitColor(color)) : null,
             ),
         ],
       ),
@@ -321,6 +324,7 @@ class StreakChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final active = count > 0;
     final word = unit == 'wk' ? 'week' : 'day';
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -338,7 +342,7 @@ class StreakChip extends StatelessWidget {
             semanticsLabel: '$count $word streak',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: active ? const Color(0xFFD84315) : scheme.onSurfaceVariant,
+                  color: active ? (dark ? const Color(0xFFFFAB91) : const Color(0xFFD84315)) : scheme.onSurfaceVariant,
                 ),
           ),
         ],
@@ -359,14 +363,24 @@ class SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 20, 8, 4),
       child: Row(
         children: [
+          Container(
+            width: 4,
+            height: 16,
+            margin: const EdgeInsets.only(right: 8),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.primary,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
           Expanded(
             child: Semantics(
               header: true,
               child: Text(
                 title,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).colorScheme.onSurface,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
                     ),
               ),
             ),
@@ -400,9 +414,16 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 64, color: t.colorScheme.primary),
-          const SizedBox(height: 16),
-          Text(title, style: t.textTheme.titleLarge, textAlign: TextAlign.center),
+          Container(
+            width: 112,
+            height: 112,
+            decoration: BoxDecoration(color: t.colorScheme.primaryContainer, shape: BoxShape.circle),
+            child: Icon(icon, size: 52, color: t.colorScheme.onPrimaryContainer),
+          ),
+          const SizedBox(height: 20),
+          Text(title,
+              style: t.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              textAlign: TextAlign.center),
           const SizedBox(height: 8),
           Text(message,
               style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
