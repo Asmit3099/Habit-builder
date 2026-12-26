@@ -59,3 +59,6 @@ build_apk_log*.txt
 
 # Test APKs for sideloading
 /release_apk/
+
+# Other apps kept for reference only: never publish them.
+/Reference_apk/
