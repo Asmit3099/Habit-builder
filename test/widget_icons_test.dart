@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_builder/services/native_bridge.dart';
 import 'package:habit_builder/ui/common.dart';
+import 'package:habit_builder/ui/palettes.dart';
 
 const _kotlin = 'android/app/src/main/kotlin/com/asmit/habit_builder/widget';
 
@@ -21,6 +22,15 @@ void main() {
       'chore': Icons.cleaning_services_outlined.codePoint,
     };
     expect(points, expected);
+  });
+
+  test('widgets show bright habit colours like the app does', () {
+    final source = File('$_kotlin/WidgetIcons.kt').readAsStringSync();
+    final colors = {
+      for (final m in RegExp(r'0x([0-9A-F]{8})\.toInt\(\) to 0x([0-9A-F]{8})\.toInt\(\)').allMatches(source))
+        int.parse(m[1]!, radix: 16): int.parse(m[2]!, radix: 16),
+    };
+    expect(colors, shownInLight);
   });
 
   test('every widget exists on both sides and has a preview image', () {

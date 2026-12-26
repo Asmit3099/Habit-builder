@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Start screen for people who chose Dark or Light in the app. See matchWindow() in MainActivity.kt. -->
+<resources>
+    <style name="SplashDark" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">#0A0A0A</item>
+    </style>
+    <style name="SplashLight" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">#EBEBED</item>
+    </style>
+</resources>

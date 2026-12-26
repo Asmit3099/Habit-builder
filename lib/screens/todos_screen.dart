@@ -5,71 +5,96 @@ import 'package:provider/provider.dart';
 import '../data/app_state.dart';
 import '../models/models.dart';
 import '../ui/common.dart';
+import '../ui/pill_nav.dart';
 import '../utils/dates.dart';
 import 'task_sheet.dart';
 import 'timer_screen.dart';
 
-/// TODO-2: Today, Upcoming and Completed tabs.
-class TodosScreen extends StatelessWidget {
-  const TodosScreen({super.key});
+enum _Show { today, upcoming, completed }
+
+/// TODO-2: Today, Upcoming and Completed lists.
+class TodosView extends StatefulWidget {
+  const TodosView({super.key});
+
+  @override
+  State<TodosView> createState() => _TodosViewState();
+}
+
+class _TodosViewState extends State<TodosView> with AutomaticKeepAliveClientMixin {
+  _Show _show = _Show.today;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final state = context.watch<AppState>();
     final today = [...state.overdueTasks, ...state.todayOpenTasks];
     final upcoming = state.upcomingTasks;
-    final completed = state.completedTasks;
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('To-dos'),
-          bottom: TabBar(tabs: [
-            Tab(text: 'Today (${today.length})'),
-            Tab(text: 'Upcoming (${upcoming.length})'),
-            const Tab(text: 'Completed'),
-          ]),
+    return Column(
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Row(
+            children: [
+              for (final (show, label) in [
+                (_Show.today, 'Today · ${today.length}'),
+                (_Show.upcoming, 'Upcoming · ${upcoming.length}'),
+                (_Show.completed, 'Done'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(label),
+                    showCheckmark: false,
+                    selected: _show == show,
+                    onSelected: (_) => setState(() => _show = show),
+                  ),
+                ),
+            ],
+          ),
         ),
-        floatingActionButton: FloatingActionButton.extended(
-          heroTag: 'todos-fab',
-          onPressed: () => showTaskSheet(context),
-          icon: const Icon(Icons.add),
-          label: const Text('Add task'),
+        Expanded(
+          child: switch (_show) {
+            _Show.today => _TaskList(
+                key: const ValueKey(_Show.today),
+                tasks: today,
+                empty: const EmptyState(
+                  icon: Icons.task_alt,
+                  title: 'Nothing for today',
+                  message: 'Add a task. Tasks without a date show up here.',
+                ),
+              ),
+            _Show.upcoming => _TaskList(
+                key: const ValueKey(_Show.upcoming),
+                tasks: upcoming,
+                groupByDate: true,
+                empty: const EmptyState(
+                  icon: Icons.event_available,
+                  title: 'Nothing coming up',
+                  message: 'Tasks with a future due date appear here.',
+                ),
+              ),
+            _Show.completed => _TaskList(
+                key: const ValueKey(_Show.completed),
+                tasks: state.completedTasks,
+                empty: const EmptyState(
+                  icon: Icons.celebration_outlined,
+                  title: 'No completed tasks yet',
+                  message: 'Swipe a task right to complete it.',
+                ),
+              ),
+          },
         ),
-        body: TabBarView(children: [
-          _TaskList(
-            tasks: today,
-            empty: const EmptyState(
-              icon: Icons.task_alt,
-              title: 'Nothing for today',
-              message: 'Add a task. Tasks without a date show up here.',
-            ),
-          ),
-          _TaskList(
-            tasks: upcoming,
-            groupByDate: true,
-            empty: const EmptyState(
-              icon: Icons.event_available,
-              title: 'Nothing coming up',
-              message: 'Tasks with a future due date appear here.',
-            ),
-          ),
-          _TaskList(
-            tasks: completed,
-            empty: const EmptyState(
-              icon: Icons.celebration_outlined,
-              title: 'No completed tasks yet',
-              message: 'Swipe a task right to complete it.',
-            ),
-          ),
-        ]),
-      ),
+      ],
     );
   }
 }
 
 class _TaskList extends StatelessWidget {
-  const _TaskList({required this.tasks, required this.empty, this.groupByDate = false});
+  const _TaskList({super.key, required this.tasks, required this.empty, this.groupByDate = false});
 
   final List<TaskItem> tasks;
   final Widget empty;
@@ -77,7 +102,9 @@ class _TaskList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (tasks.isEmpty) return Center(child: SingleChildScrollView(child: empty));
+    if (tasks.isEmpty) {
+      return Center(child: SingleChildScrollView(padding: barPadding(context), child: empty));
+    }
     final children = <Widget>[];
     String? lastDate;
     for (final t in tasks) {
@@ -87,7 +114,7 @@ class _TaskList extends StatelessWidget {
       }
       children.add(TaskTile(task: t, key: ValueKey('task-${t.id}')));
     }
-    return ListView(padding: const EdgeInsets.only(bottom: 96), children: children);
+    return ListView(padding: barPadding(context), children: children);
   }
 }
 

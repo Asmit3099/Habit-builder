@@ -21,7 +21,7 @@ HABITS THAT STICK
 • Last-7-days dots, a monthly history calendar and your personal best
 
 TO-DOS
-• Today, Upcoming and Completed lists
+• Today, Upcoming and Done lists
 • Due dates, priorities and reminders
 
 FOCUS TIMER
@@ -42,13 +42,20 @@ HOME SCREEN WIDGETS
 PRIVATE BY DESIGN
 • Works fully offline: no account, no internet, no ads, no tracking
 • Your data stays on your phone; export a backup file whenever you like
-• Light and dark themes, Material You colours
+
+MAKE IT YOURS
+• Eight colour themes in dark and light, from Green & Black to your own wallpaper's colours
+• Pure black background for OLED screens
+• 19 habit colours
 
 **Category:** Productivity
 **Tags:** Habit tracker, To-do list, Productivity, Pomodoro
 
 **Screenshots (in order):** `store_assets/screenshots/1_today.png` … `6_stats.png` (1080×1920)
 **Icon:** `store_assets/play_icon_512.png` · **Feature graphic:** `store_assets/feature_graphic_1024x500.png`
+
+**Release notes for v1.2.0:**
+A new look: Green & Black and seven more colour themes, a floating tab bar and 7 new habit colours. To-dos and weekly chores now share the Tasks tab, and Stats is at the top of every tab. Change your theme in Settings > Theme.
 
 **Release notes for v1.1.1:**
 Fixed: home screen widgets now show your habits as soon as you add them, even if the widget was added first.

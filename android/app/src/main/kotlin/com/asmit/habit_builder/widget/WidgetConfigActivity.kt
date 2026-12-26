@@ -49,7 +49,7 @@ class WidgetConfigActivity : Activity() {
                     habit.schedule == Schedule.TIMES_PER_WEEK -> getString(R.string.widget_streak_weeks, streak)
                     else -> getString(R.string.widget_streak_days, streak)
                 }
-                val color = if (WidgetIcons.isNight(context)) WidgetIcons.lighter(habit.color) else habit.color
+                val color = if (WidgetIcons.isNight(context)) WidgetIcons.onDark(habit.color) else WidgetIcons.onLight(habit.color)
                 row.findViewById<ImageView>(R.id.icon)
                     .setImageBitmap(WidgetIcons.bitmap(this@WidgetConfigActivity, habit.icon, color, 28))
                 return row

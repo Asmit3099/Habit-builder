@@ -8,13 +8,16 @@ import '../services/focus_timer.dart';
 import '../services/native_bridge.dart';
 import '../ui/celebration.dart';
 import '../ui/common.dart';
+import '../ui/pill_nav.dart';
 import 'chores_screen.dart';
+import 'habit_edit_screen.dart';
 import 'habits_screen.dart';
-import 'stats_screen.dart';
+import 'task_sheet.dart';
+import 'tasks_screen.dart';
 import 'today_screen.dart';
-import 'todos_screen.dart';
 
-/// Five-tab bottom navigation with one adaptive banner above the bar.
+/// Today, Habits and Tasks behind a floating tab bar, plus the messages and
+/// celebrations that can appear on any of them.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -28,12 +31,17 @@ class _HomeShellState extends State<HomeShell> {
   late final AppState _app;
   bool _wasAllDone = false;
 
-  static const _pages = [
-    TodayScreen(),
-    HabitsScreen(),
-    TodosScreen(),
-    ChoresScreen(),
-    StatsScreen(),
+  final _choresOpen = ValueNotifier(false);
+  late final _pages = [
+    const TodayScreen(),
+    const HabitsScreen(),
+    TasksScreen(choresOpen: _choresOpen),
+  ];
+
+  static const _tabs = [
+    PillTab('Today', Icons.wb_sunny_outlined, Icons.wb_sunny),
+    PillTab('Habits', Icons.repeat_rounded, Icons.repeat_rounded),
+    PillTab('Tasks', Icons.task_alt_outlined, Icons.task_alt),
   ];
 
   @override
@@ -51,6 +59,7 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     _timer.removeListener(_onTimer);
     _app.removeListener(_onApp);
+    _choresOpen.dispose();
     super.dispose();
   }
 
@@ -140,20 +149,36 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  /// What the add button does on the open tab.
+  (IconData, String, VoidCallback) _add(bool choresOpen) => switch (_index) {
+        0 => (Icons.add_rounded, 'Add', () => showAddMenu(context)),
+        1 => (
+            Icons.add_circle_outline_rounded,
+            'New habit',
+            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HabitEditScreen())),
+          ),
+        _ when choresOpen => (Icons.playlist_add_rounded, 'New chore list', () => showChoreListEditor(context)),
+        _ => (Icons.add_task_rounded, 'Add task', () => showTaskSheet(context)),
+      };
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _index, children: _pages),
-      bottomNavigationBar: NavigationBar(
-            selectedIndex: _index,
-            onDestinationSelected: (i) => setState(() => _index = i),
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.wb_sunny_outlined), selectedIcon: Icon(Icons.wb_sunny), label: 'Today'),
-              NavigationDestination(icon: Icon(Icons.repeat), selectedIcon: Icon(Icons.repeat_on), label: 'Habits'),
-              NavigationDestination(icon: Icon(Icons.task_alt_outlined), selectedIcon: Icon(Icons.task_alt), label: 'To-dos'),
-              NavigationDestination(icon: Icon(Icons.cleaning_services_outlined), selectedIcon: Icon(Icons.cleaning_services), label: 'Chores'),
-              NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights), label: 'Stats'),
-            ],
+      extendBody: true,
+      body: FadingTabs(index: _index, children: _pages),
+      bottomNavigationBar: ValueListenableBuilder(
+        valueListenable: _choresOpen,
+        builder: (context, choresOpen, _) {
+          final (icon, label, onAdd) = _add(choresOpen);
+          return PillNavBar(
+            tabs: _tabs,
+            index: _index,
+            onSelect: (i) => setState(() => _index = i),
+            addIcon: icon,
+            addLabel: label,
+            onAdd: onAdd,
+          );
+        },
       ),
     );
   }

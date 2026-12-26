@@ -212,7 +212,7 @@ class _InfoPage extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [t.colorScheme.primaryContainer, t.colorScheme.tertiaryContainer],
+                colors: [t.colorScheme.primaryContainer, t.colorScheme.surfaceContainerLow],
               ),
             ),
             child: Icon(icon, size: art * 0.5, color: t.colorScheme.onPrimaryContainer),
@@ -245,7 +245,7 @@ class _StarterTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = Color(starter.color);
+    final color = habitColor(context, starter.color);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Semantics(

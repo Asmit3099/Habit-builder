@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
 import '../ui/common.dart';
+import '../ui/palettes.dart';
 import '../utils/dates.dart';
 
 /// STAT-1..3.
@@ -42,7 +43,7 @@ class _StatsScreenState extends State<StatsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Stats')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
+        padding: EdgeInsets.fromLTRB(12, 8, 12, MediaQuery.paddingOf(context).bottom + 24),
         children: [
           const SectionHeader('Completion'),
           Row(children: [
@@ -195,6 +196,7 @@ class BarChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final fill = AppColors.of(context).fill;
     final maxV = values.fold(0, (a, b) => a > b ? a : b);
     final today = dateOnly(DateTime.now());
     final dense = days.length > 10;
@@ -222,8 +224,8 @@ class BarChart extends StatelessWidget {
                               color: values[i] == 0
                                   ? scheme.surfaceContainerHighest
                                   : (dateOnly(days[i]) == today
-                                      ? scheme.primary
-                                      : scheme.primary.withValues(alpha: 0.55)),
+                                      ? fill
+                                      : fill.withValues(alpha: 0.55)),
                               borderRadius: BorderRadius.circular(4),
                             ),
                           ),

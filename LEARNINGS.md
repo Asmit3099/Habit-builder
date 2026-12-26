@@ -139,6 +139,34 @@ Format: **Problem** → **Fix** → **Avoid next time**
 - **Fix:** in the old app, Settings > Export backup and check that the file is in Downloads. Uninstall, install the new APK, choose "Start empty", then Settings > Import backup. Checked from 1.0.0 to 1.1.0: every table came back identical.
 - **Avoid:** share only APKs signed with the upload key (`apksigner verify --print-certs` must not say "Android Debug"). Copies from Google Play will probably conflict too, because Play signs with its own key.
 
+## Studying other apps
+
+### 25. The reference APK could not be opened, and most of its code was missing
+- **Problem:** The reference app's APK is only the base part of a split install (`requiredSplitTypes="base__abi,base__density"`, no `lib/` folder). Without `libapp.so` there is no Dart code to read and the app can't run, so the create habit and theme screens could not be checked.
+- **Fix:** use what the base part does hold: `aapt2 dump`, `assets/flutter_assets` (clips, config, sample data), native classes through `dexdump`, and the public store pages. Results are in `Reference_apk/analysis/`.
+- **Avoid:** check with `unzip -l app.apk | grep lib/` first. For studying an app's look, screenshots and a short screen recording from the phone are worth more than the APK.
+
+## Layout tests and driving the emulator
+
+### 26. Layout tests reported text that doesn't fit, although it does
+- **Problem:** Flutter's test font draws every letter as a full square, so rows "overflowed" at 200% text that fit on a phone. The same run also hid real problems: tab touch areas only 23 px high, and seven day circles too wide for a 320 px screen.
+- **Fix:** `loadPhoneFonts()` in `test/fake_state.dart` loads Roboto from the Flutter SDK. `test/look_test.dart` then opens every screen at 320 and 412 px, at 100% and 200% text.
+- **Avoid:** call `setUpAll(loadPhoneFonts)` in any test that checks sizes, and measure touch areas with `getRect` instead of trusting how a button looks.
+
+### 27. `AnimatedSize` crashes with a zero duration
+- **Problem:** "A RenderAnimatedSize was mutated in its own performLayout" when animations are turned off and the duration is set to `Duration.zero`.
+- **Fix/Avoid:** leave `AnimatedSize` out when animations are off. Other animated widgets accept a zero duration.
+
+### 28. System buttons stayed dark on a dark app (Android 15, three-button navigation)
+- **Problem:** Flutter asked for light navigation icons, but the buttons stayed dark grey on black. Android 15 adds `FORCE_LIGHT_NAVIGATION_BARS` while the *window background* is light, and ours followed the phone's light mode instead of the theme chosen in the app.
+- **Fix:** `matchWindow()` in `MainActivity.kt` sets the window background to the app theme's brightness.
+- **Avoid:** when the app has its own dark mode, test it on a phone in light mode with three-button navigation, and check `adb shell dumpsys window | grep mLastAppearance`.
+- **Emulator limit:** the Android 15 emulator's launcher draws these buttons itself and keeps them grey on any dark app while the phone is in light mode, its own Camera app included. Judge by the flags (no `LIGHT_NAVIGATION_BARS` on a dark app), and look at the buttons on a real phone.
+
+### 29. Quick `adb` taps ran on after the app had closed
+- **Problem:** a chain of `input tap` and `keyevent 4` on fixed positions left the app on the slow emulator, and the next taps opened a Google search on the home screen.
+- **Fix/Avoid:** before every tap, check that `dumpsys window` shows this app in `mCurrentFocus`, and find buttons by name with `uiautomator dump`, retrying while the screen loads.
+
 ## Process lessons (what to do differently from the start)
 
 1. **Verify on a device before saying "done".** The first "final output" `.aab` crashed on launch.

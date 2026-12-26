@@ -90,7 +90,7 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
   @override
   Widget build(BuildContext context) {
     final weekStart = context.select<AppState, int>((s) => s.weekStartDay);
-    final color = Color(_color);
+    final color = habitColor(context, _color);
     return Scaffold(
       appBar: AppBar(
         title: Text(_isNew ? 'New habit' : 'Edit habit'),
@@ -165,7 +165,7 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: Color(c),
+                          color: habitColor(context, c),
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: _color == c
@@ -174,7 +174,7 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
                             width: 3,
                           ),
                         ),
-                        child: _color == c ? const Icon(Icons.check, color: Colors.white) : null,
+                        child: _color == c ? Icon(Icons.check, color: onHabitColor(habitColor(context, c))) : null,
                       ),
                     ),
                   ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/services.dart';
 
 import '../data/app_state.dart';
@@ -39,6 +40,7 @@ class NativeBridge {
   static AppInfo info = const AppInfo();
   static AppState? _state;
   static Timer? _refresh;
+  static (ThemeMode, bool)? _window;
 
   /// Keeps widgets and app in step, in both directions. Call once at start.
   static Future<void> attach(AppState state, {required void Function(int habitId) onOpenHabit}) async {
@@ -83,6 +85,14 @@ class NativeBridge {
     // Widgets read the database: wait for writes that are still queued.
     await _state?.db.rawQuery('SELECT 1');
     await _call<void>('refreshWidgets');
+  }
+
+  /// Tells Android which theme is showing, for the start screen and for the
+  /// system buttons below the app. Cheap to call on every build.
+  static void matchWindow(ThemeMode mode, {required bool dark}) {
+    if (_window == (mode, dark)) return;
+    _window = (mode, dark);
+    _call<void>('matchWindow', {'mode': mode.name, 'dark': dark});
   }
 
   /// Asks the launcher to add [widget]. False when the launcher can't do that.

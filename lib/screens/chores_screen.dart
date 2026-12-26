@@ -5,6 +5,7 @@ import '../data/app_state.dart';
 import '../models/models.dart';
 import '../services/notifications.dart';
 import '../ui/common.dart';
+import '../ui/pill_nav.dart';
 import '../utils/dates.dart';
 
 /// CHR-4: ready-made chores, added in one tap.
@@ -31,45 +32,39 @@ const List<String> choreTemplates = [
   'Plan next week',
 ];
 
-class ChoresScreen extends StatelessWidget {
-  const ChoresScreen({super.key});
+/// All chore lists, on the Tasks tab.
+class ChoresView extends StatelessWidget {
+  const ChoresView({super.key});
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final lists = state.choreLists;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Weekly chores')),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'chores-fab',
-        onPressed: () => showChoreListEditor(context),
-        icon: const Icon(Icons.add),
-        label: const Text('New list'),
-      ),
-      body: lists.isEmpty
-          ? Center(
-              child: SingleChildScrollView(
-                child: EmptyState(
-                  icon: Icons.cleaning_services_outlined,
-                  title: 'Chores that reset every week',
-                  message: 'Make a list for your weekend chores. Ticks clear automatically '
-                      'at the start of each week, and you can see last week\'s score.',
-                  actions: [
-                    FilledButton.icon(
-                      onPressed: () => showChoreListEditor(context),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Create a chore list'),
-                    ),
-                  ],
-                ),
+    if (lists.isEmpty) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: barPadding(context),
+          child: EmptyState(
+            icon: Icons.cleaning_services_outlined,
+            title: 'Chores that reset every week',
+            message: 'Make a list for your weekend chores. Ticks clear automatically '
+                'at the start of each week, and you can see last week\'s score.',
+            actions: [
+              FilledButton.icon(
+                onPressed: () => showChoreListEditor(context),
+                icon: const Icon(Icons.add),
+                label: const Text('Create a chore list'),
               ),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
-              children: [
-                for (final l in lists) ChoreListCard(list: l),
-              ],
-            ),
+            ],
+          ),
+        ),
+      );
+    }
+    return ListView(
+      padding: barPadding(context, left: 12, top: 12, right: 12),
+      children: [
+        for (final l in lists) ChoreListCard(list: l),
+      ],
     );
   }
 }
@@ -119,7 +114,7 @@ class ChoreListCard extends StatelessWidget {
                         value: items.isEmpty ? 0 : done / items.length,
                         minHeight: 8,
                         semanticsLabel: 'This week',
-                        semanticsValue: '$done of ${items.length} done',
+                        semanticsValue: '${items.isEmpty ? 0 : (done * 100 / items.length).round()}',
                       ),
                     ),
                   ),

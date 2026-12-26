@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../utils/dates.dart';
 import 'celebration.dart';
+import 'palettes.dart';
+
+export 'palettes.dart' show habitColors, onHabitColor;
 
 /// Habit icons are stored by key so icon fonts stay tree-shaken.
 const Map<String, IconData> habitIcons = {
@@ -33,25 +36,20 @@ const Map<String, IconData> habitIcons = {
   'language': Icons.translate,
 };
 
-/// Check-mark colour that stays readable on any habit colour (e.g. yellow).
-Color onHabitColor(Color c) => c.computeLuminance() > 0.5 ? const Color(0xDE000000) : Colors.white;
-
 IconData habitIcon(String key) => habitIcons[key] ?? Icons.check_circle_outline;
 
-const List<int> habitColors = [
-  0xFF00897B, // teal
-  0xFF43A047, // green
-  0xFF1E88E5, // blue
-  0xFF5E35B1, // deep purple
-  0xFF8E24AA, // purple
-  0xFFD81B60, // pink
-  0xFFE53935, // red
-  0xFFF4511E, // deep orange
-  0xFFFB8C00, // orange
-  0xFFFDD835, // yellow
-  0xFF6D4C41, // brown
-  0xFF546E7A, // blue grey
-];
+/// A stored habit colour, adjusted to stay clear on the current theme.
+Color habitColor(BuildContext context, int stored) => displayColor(stored, Theme.of(context).brightness);
+
+/// Card behind a habit: an outline in its own colour, tinted once it's done.
+BoxDecoration habitCard(BuildContext context, Color color, {required bool done}) {
+  final card = Theme.of(context).colorScheme.surfaceContainerLow;
+  return BoxDecoration(
+    color: done ? Color.alphaBlend(color.withValues(alpha: 0.14), card) : card,
+    borderRadius: BorderRadius.circular(18),
+    border: Border.all(color: color.withValues(alpha: done ? 0.5 : 0.28)),
+  );
+}
 
 /// Ring showing done/total. Animates when the value changes; the text inside
 /// keeps it readable without colour.
@@ -78,6 +76,7 @@ class ProgressRing extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final value = total == 0 ? 0.0 : done / total;
     final complete = total > 0 && done == total;
+    final ring = color ?? AppColors.of(context).fill;
     return Semantics(
       label: '$done of $total $label',
       child: SizedBox(
@@ -91,7 +90,7 @@ class ProgressRing extends StatelessWidget {
             painter: _RingPainter(
               value: v,
               track: scheme.surfaceContainerHighest,
-              color: color ?? scheme.primary,
+              color: ring,
               stroke: stroke,
             ),
             child: Center(
@@ -104,7 +103,7 @@ class ProgressRing extends StatelessWidget {
                       transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
                       child: complete
                           ? Icon(Icons.check_rounded,
-                              key: const ValueKey('done'), size: size * 0.4, color: color ?? scheme.primary)
+                              key: const ValueKey('done'), size: size * 0.4, color: ring)
                           : Column(
                               key: ValueKey('$done/$total'),
                               mainAxisSize: MainAxisSize.min,
@@ -204,6 +203,7 @@ class _TickButtonState extends State<TickButton> with SingleTickerProviderStateM
     final c = widget.enabled
         ? (widget.color ?? Theme.of(context).colorScheme.primary)
         : Theme.of(context).disabledColor;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
       button: true,
       checked: widget.done,
@@ -257,6 +257,9 @@ class _TickButtonState extends State<TickButton> with SingleTickerProviderStateM
                 shape: BoxShape.circle,
                 color: widget.done ? c : Colors.transparent,
                 border: Border.all(color: c, width: 2.2),
+                boxShadow: [
+                  BoxShadow(color: c.withValues(alpha: widget.done && dark ? 0.4 : 0), blurRadius: 10),
+                ],
               ),
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 180),
@@ -301,7 +304,7 @@ class WeekDots extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: s == true ? color : null,
                 border: s == null
-                    ? Border.all(color: scheme.outlineVariant, width: 1)
+                    ? Border.all(color: scheme.outline.withValues(alpha: 0.6), width: 1)
                     : Border.all(color: color.withValues(alpha: s == true ? 1 : 0.45), width: 1.6),
               ),
               child: s == true ? Icon(Icons.check_rounded, size: 10, color: onHabitColor(color)) : null,
