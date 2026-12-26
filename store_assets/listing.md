@@ -50,6 +50,9 @@ PRIVATE BY DESIGN
 **Screenshots (in order):** `store_assets/screenshots/1_today.png` … `6_stats.png` (1080×1920)
 **Icon:** `store_assets/play_icon_512.png` · **Feature graphic:** `store_assets/feature_graphic_1024x500.png`
 
+**Release notes for v1.1.1:**
+Fixed: home screen widgets now show your habits as soon as you add them, even if the widget was added first.
+
 **Release notes for v1.1.0:**
 New: four home screen widgets, so you can tick habits, to-dos and chores without opening the app. Send feedback from Settings.
 

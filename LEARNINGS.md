@@ -127,6 +127,11 @@ Format: **Problem** → **Fix** → **Avoid next time**
 - **Problem:** an edit script matched single-line text but not multi-line text, because the target file had Windows line endings. Half the edits applied, and a build was started on the half-edited files.
 - **Fix/Avoid:** read with `.replace('\r\n', '\n')` before matching, exit with an error when any edit is missing, and chain the build with `&&` so it can't start on a partial edit.
 
+### 24. Widgets stayed empty after a habit was created or chosen (1.1.0)
+- **Problem:** a widget added before any habit existed kept saying "No habits yet", and Habit Card and Habit Week stayed empty after a habit was chosen, although a tap opened the right habit. Launchers apply an update to the views already on screen, so views hidden by `showEmpty()` stayed hidden. For the same reason a future day in Habit Week could keep last week's tick action.
+- **Fix:** every widget starts from `newWidget()` in `WidgetUpdater.kt`, which shows the content and hides the empty message. Days that can't be ticked get their own tap action. Fixed in 1.1.1; stuck widgets repair themselves on update.
+- **Avoid:** each update must set every property any other state changes (visibility, tap, description). Test each widget from its empty state, **seen on the home screen first**, then add or choose a habit. Seeding data before adding the widget hides this bug.
+
 ## Installing on phones
 
 ### 23. "App not installed as package conflicts with an existing package"

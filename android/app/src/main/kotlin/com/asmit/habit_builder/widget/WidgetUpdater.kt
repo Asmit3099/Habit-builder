@@ -117,8 +117,18 @@ object WidgetUpdater {
         WidgetKind.LIST, WidgetKind.TODAY -> R.layout.widget_list
     }
 
-    private fun noData(context: Context, kind: WidgetKind) =
+    /**
+     * Every widget starts here. Launchers apply an update to the views already
+     * on screen, so whatever [showEmpty] hid stays hidden until it is shown again.
+     */
+    private fun newWidget(context: Context, kind: WidgetKind) =
         RemoteViews(context.packageName, layoutOf(kind)).apply {
+            setViewVisibility(R.id.content, View.VISIBLE)
+            setViewVisibility(R.id.empty, View.GONE)
+        }
+
+    private fun noData(context: Context, kind: WidgetKind) =
+        newWidget(context, kind).apply {
             showEmpty(context.getString(R.string.widget_open_app), null)
             setOnClickPendingIntent(android.R.id.background, WidgetActions.openApp(context))
         }
@@ -147,7 +157,7 @@ object WidgetUpdater {
         manager: AppWidgetManager,
         widgetId: Int,
     ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_habit_card)
+        val views = newWidget(context, WidgetKind.CARD)
         val habit = selectedHabit(context, store, widgetId) ?: return chooseHabit(context, views, widgetId)
         val done = store.doneDates(habit.id)
         views.bindHabitHeader(context, habit, store.today in done)
@@ -164,7 +174,7 @@ object WidgetUpdater {
         manager: AppWidgetManager,
         widgetId: Int,
     ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_habit_week)
+        val views = newWidget(context, WidgetKind.WEEK)
         val habit = selectedHabit(context, store, widgetId) ?: return chooseHabit(context, views, widgetId)
         val done = store.doneDates(habit.id)
         val start = weekStartOf(store.today, store.weekStartDay)
@@ -208,6 +218,10 @@ object WidgetUpdater {
                         if (isDone) R.string.widget_mark_undone else R.string.widget_mark_done, day.format(spoken),
                     ),
                 )
+            } else {
+                // Replaces the tick this cell had last week.
+                views.setOnClickPendingIntent(DAY[i], WidgetActions.openApp(context, habit.id))
+                views.setContentDescription(DAY[i], day.format(spoken))
             }
         }
         return views
@@ -327,7 +341,7 @@ object WidgetUpdater {
     }
 
     private fun habitList(context: Context, store: WidgetStore, widgetId: Int): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_list)
+        val views = newWidget(context, WidgetKind.LIST)
         val habits = store.habits()
         if (habits.isEmpty()) {
             views.showEmpty(context.getString(R.string.widget_no_habits), context.getString(R.string.widget_open_app))
@@ -385,7 +399,7 @@ object WidgetUpdater {
     )
 
     private fun todayTimeline(context: Context, store: WidgetStore, widgetId: Int): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_list)
+        val views = newWidget(context, WidgetKind.TODAY)
         val today = store.today
         val doneDates = store.allDoneDates()
         val accent = accentPalette(context)
