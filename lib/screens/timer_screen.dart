@@ -9,6 +9,7 @@ import '../services/focus_timer.dart';
 import '../services/timer_state.dart';
 import '../ui/celebration.dart';
 import '../ui/common.dart';
+import '../ui/palettes.dart';
 
 /// Opens the focus timer, optionally linked to a habit or task (TIME-4).
 Future<void> openTimer(
@@ -97,7 +98,7 @@ class TimerScreen extends StatelessWidget {
                               strokeWidth: 12,
                               strokeCap: StrokeCap.round,
                               backgroundColor: scheme.surfaceContainerHighest,
-                              color: s.isFocusPhase ? scheme.primary : scheme.tertiary,
+                              color: s.isFocusPhase ? AppColors.of(context).fill : scheme.tertiary,
                               semanticsLabel: 'Timer progress',
                             ),
                           ),
@@ -375,7 +376,7 @@ class _LinkSelector extends StatelessWidget {
             if (habits.isNotEmpty) const SectionHeader('Habits'),
             for (final h in habits)
               ListTile(
-                leading: Icon(habitIcon(h.icon), color: Color(h.color)),
+                leading: Icon(habitIcon(h.icon), color: habitColor(ctx, h.color)),
                 title: Text(h.name),
                 onTap: () {
                   timer.configure(linkedType: LinkedType.habit, linkedId: h.id, linkedTitle: h.name);

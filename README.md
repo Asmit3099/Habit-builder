@@ -15,11 +15,11 @@ Fully offline Android app built with Flutter, from `PRD — Habit + Todo + Timer
 | `lib/data/` | Database schema/migrations, `AppState` (all data and settings) |
 | `lib/logic/` | Streaks, heatmap statuses, weekly chore reset (pure, unit-tested) |
 | `lib/services/` | Reminders, focus timer + foreground service, backup |
-| `lib/screens/` | Today, Habits, To-dos, Chores, Stats, Timer, Settings, Onboarding |
+| `lib/screens/` | Three tabs (Today, Habits, Tasks with to-dos and chores), Stats, Timer, Settings, Theme, Onboarding |
 | `android/app/src/main/kotlin/.../widget/` | Home screen widgets (Kotlin). See [Home screen widgets](#home-screen-widgets) |
-| `lib/ui/` | Shared widgets (tick button, progress ring, week dots, streak chip), confetti and haptics |
+| `lib/ui/` | Colour themes, floating tab bar, shared widgets (tick button, progress ring, week dots, streak chip), confetti and haptics |
 | `lib/config.dart` | App name, feedback email and **privacy policy URL: edit before release** |
-| `test/` | Tests for streaks, chore resets, timer state, feedback, and Dart/Kotlin widget parity |
+| `test/` | Tests for streaks, chore resets, timer state, feedback, theme contrast, screen layout, and Dart/Kotlin widget parity |
 | `android/app/src/test/` | Kotlin tests for the widgets' streak and reset rules |
 | `tool/make_icons.py` | Renders Play icon, feature graphic and legacy launcher PNGs |
 | `store_assets/` | 512×512 Play icon, 1024×500 feature graphic, phone screenshots |
@@ -41,6 +41,14 @@ flutter build appbundle --release
 ```
 
 The bundle is written to `build/app/outputs/bundle/release/app-release.aab`.
+
+## Colour themes
+
+- Themes live in `lib/ui/palettes.dart`. To add one, add an `AppPalette` with a page, a card and two accents. `test/palettes_test.dart` fails if any text in it is hard to read.
+- New installs start on Green & Black in dark mode. Installs from 1.1.1 and older keep their wallpaper colours and see a one-time card on Today.
+- The choice is saved in the `meta` table (`palette`, `pureBlack`, `themeMode`), so backups include it.
+- Habits store one of the `habitColors` values. `displayColor` adjusts it for a dark or light card; the stored value never changes.
+- Home screen widgets don't follow the chosen theme. They use the wallpaper's colours on Android 12 and newer.
 
 ## Home screen widgets
 

@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 import '../logic/chore_reset.dart';
 import '../logic/streaks.dart';
 import '../ui/celebration.dart' show Haptics;
+import '../ui/palettes.dart' show defaultPaletteId, wallpaperPaletteId;
 import '../models/models.dart';
 import '../utils/dates.dart';
 import 'database.dart';
@@ -56,9 +57,25 @@ class AppState extends ChangeNotifier {
   ThemeMode get themeMode => switch (_meta['themeMode']) {
         'light' => ThemeMode.light,
         'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
+        'system' => ThemeMode.system,
+        _ => onboarded ? ThemeMode.system : ThemeMode.dark,
       };
   Future<void> setThemeMode(ThemeMode m) => setMeta('themeMode', m.name);
+
+  /// New installs start on Green & Black. Installs from before palettes
+  /// (1.1.1 and older) keep their wallpaper colours until they choose.
+  String get paletteId => _meta['palette'] ?? (onboarded ? wallpaperPaletteId : defaultPaletteId);
+  Future<void> setPalette(String id) => setMeta('palette', id);
+
+  /// True until someone who had the old look picks or keeps one.
+  bool get offerNewLook => onboarded && !_meta.containsKey('palette');
+  Future<void> answerNewLook({required bool accept}) async {
+    if (accept) await setMeta('themeMode', ThemeMode.dark.name, notify: false);
+    await setPalette(accept ? defaultPaletteId : wallpaperPaletteId);
+  }
+
+  bool get pureBlack => _metaBool('pureBlack', false);
+  Future<void> setPureBlack(bool v) => setMeta('pureBlack', v ? '1' : '0');
 
   /// 1 = Monday ... 7 = Sunday. Monday by default (PRD decision for India).
   int get weekStartDay => _metaInt('weekStart', DateTime.monday);
@@ -112,7 +129,13 @@ class AppState extends ChangeNotifier {
   int get daysWithTicks => {for (final days in habitDone.values) ...days}.length;
 
   bool get onboarded => _metaBool('onboarded', false);
-  Future<void> setOnboarded() => setMeta('onboarded', '1');
+  Future<void> setOnboarded() async {
+    // Written down first: without them an onboarded app counts as an old one.
+    final palette = paletteId, mode = themeMode.name;
+    await setMeta('palette', palette, notify: false);
+    await setMeta('themeMode', mode, notify: false);
+    await setMeta('onboarded', '1');
+  }
 
   bool get hapticsEnabled => _metaBool('haptics', true);
   Future<void> setHapticsEnabled(bool v) async {
@@ -656,6 +679,7 @@ class AppState extends ChangeNotifier {
     }
     final tablesJson = (json['tables'] as Map).cast<String, Object?>();
     final keepAdsRemoved = _meta['adsRemoved'];
+    final look = {'palette': paletteId, 'pureBlack': pureBlack ? '1' : '0', 'themeMode': themeMode.name};
     await db.transaction((txn) async {
       for (final t in AppDatabase.tables.reversed) {
         await txn.delete(t);
@@ -673,6 +697,11 @@ class AppState extends ChangeNotifier {
       if (keepAdsRemoved != null) {
         await txn.insert('meta', {'key': 'adsRemoved', 'value': keepAdsRemoved},
             conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      // A backup from before palettes has no look of its own: keep this one.
+      for (final e in look.entries) {
+        await txn.insert('meta', {'key': e.key, 'value': e.value},
+            conflictAlgorithm: ConflictAlgorithm.ignore);
       }
     });
     await load();

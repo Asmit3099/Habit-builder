@@ -480,8 +480,9 @@ object WidgetUpdater {
         return DateFormat.getTimeFormat(context).format(time.time)
     }
 
-    /** Check-mark colour that stays readable on any habit colour (e.g. yellow). */
-    private fun onColor(color: Int) = if (ColorUtils.calculateLuminance(color) > 0.5) 0xDE000000.toInt() else Color.WHITE
+    /** Same rule as `onHabitColor` in palettes.dart: white while it is clear enough, otherwise near-black. */
+    private fun onColor(color: Int) =
+        if (ColorUtils.calculateContrast(Color.WHITE, color) >= 3) Color.WHITE else 0xFF0A0A0A.toInt()
 
     /** The same colour for light and for dark mode. */
     private class Tint(val day: Int, val night: Int) {
@@ -491,7 +492,8 @@ object WidgetUpdater {
     /** [fill] for solid shapes, [line] for icons and rings on the widget background. */
     private class Palette(val fill: Tint, val line: Tint)
 
-    private fun habitPalette(color: Int) = Palette(Tint(color, color), Tint(color, WidgetIcons.lighter(color)))
+    private fun habitPalette(color: Int) =
+        Palette(Tint(color, color), Tint(WidgetIcons.onLight(color), WidgetIcons.onDark(color)))
 
     private fun accentPalette(context: Context): Palette {
         fun primary(night: Int): Int {

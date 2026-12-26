@@ -40,7 +40,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
     }
     final streak = state.streakFor(habit);
     final done = state.doneDatesFor(habit);
-    final color = Color(habit.color);
+    final color = habitColor(context, habit.color);
     final now = DateTime.now();
 
     return Scaffold(
@@ -146,14 +146,15 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
           ),
           const SizedBox(height: 8),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               for (var i = 6; i >= 0; i--)
-                _BackfillDay(
-                  day: addDays(dateOnly(now), -i),
-                  done: done.contains(dateKey(addDays(now, -i))),
-                  color: color,
-                  onTap: () => state.toggleHabit(habit, addDays(now, -i)),
+                Expanded(
+                  child: _BackfillDay(
+                    day: addDays(dateOnly(now), -i),
+                    done: done.contains(dateKey(addDays(now, -i))),
+                    color: color,
+                    onTap: () => state.toggleHabit(habit, addDays(now, -i)),
+                  ),
                 ),
             ],
           ),
@@ -262,18 +263,24 @@ class _BackfillDay extends StatelessWidget {
             children: [
               Text(weekdayLetter[day.weekday - 1], style: Theme.of(context).textTheme.labelSmall),
               const SizedBox(height: 4),
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: done ? color : null,
-                  border: Border.all(color: color, width: 2),
-                ),
-                child: Center(
-                  child: done
-                      ? const Icon(Icons.check, color: Colors.white, size: 20)
-                      : Text('${day.day}'),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 40),
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: done ? color : null,
+                      border: Border.all(color: color, width: 2),
+                    ),
+                    padding: const EdgeInsets.all(4),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: done
+                          ? Icon(Icons.check, color: onHabitColor(color), size: 20)
+                          : Text('${day.day}'),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -302,7 +309,7 @@ class HabitHeatmap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = Color(habit.color);
+    final color = habitColor(context, habit.color);
     final first = DateTime(month.year, month.month, 1);
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
     final lead = (first.weekday - weekStartDay + 7) % 7;
@@ -320,7 +327,7 @@ class HabitHeatmap extends StatelessWidget {
       final day = DateTime(month.year, month.month, d);
       final status = dayStatus(habit, doneDates, day, today, weekStartDay);
       final (Color? bg, Color fg, IconData? icon, String word) = switch (status) {
-        DayStatus.done => (color, Colors.white, Icons.check, 'done'),
+        DayStatus.done => (color, onHabitColor(color), Icons.check, 'done'),
         DayStatus.missed => (scheme.errorContainer, scheme.onErrorContainer, Icons.close, 'missed'),
         DayStatus.notScheduled => (null, scheme.onSurfaceVariant, null, 'not scheduled'),
         DayStatus.pending => (null, scheme.onSurface, null, 'today, not done yet'),

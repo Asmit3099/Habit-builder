@@ -64,8 +64,23 @@ object WidgetIcons {
     fun isNight(context: Context): Boolean =
         context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
-    /** Dark habit colours (brown, deep purple) need this on a dark background. */
-    fun lighter(color: Int): Int = ColorUtils.blendARGB(color, Color.WHITE, 0.4f)
+    /** Bright habit colours are too pale on a light widget. Same as `shownInLight` in palettes.dart. */
+    private val SHOWN_IN_LIGHT = mapOf(
+        0xFFF8777D.toInt() to 0xFFDF5A60.toInt(),
+        0xFFFFA06A.toInt() to 0xFFDA631F.toInt(),
+        0xFF75B1FF.toInt() to 0xFF3F86E4.toInt(),
+        0xFFA48FFF.toInt() to 0xFF8973EB.toInt(),
+        0xFFD387FF.toInt() to 0xFFB55EE8.toInt(),
+        0xFF7ED8A1.toInt() to 0xFF409662.toInt(),
+        0xFF68D7DD.toInt() to 0xFF369297.toInt(),
+    )
+
+    /** An icon in a habit's colour, on a light background. */
+    fun onLight(color: Int): Int = SHOWN_IN_LIGHT[color] ?: color
+
+    /** The same on a dark background: dark colours (brown, deep purple) get lighter. */
+    fun onDark(color: Int): Int =
+        if (color in SHOWN_IN_LIGHT) color else ColorUtils.blendARGB(color, Color.WHITE, 0.4f)
 
     fun bitmap(context: Context, key: String, color: Int, sizeDp: Int): Bitmap {
         val px = (sizeDp * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)

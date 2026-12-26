@@ -8,8 +8,10 @@ import '../services/backup.dart';
 import '../services/native_bridge.dart';
 import '../services/notifications.dart';
 import '../ui/common.dart';
+import '../ui/palettes.dart';
 import '../utils/dates.dart';
 import 'feedback_screen.dart';
+import 'theme_screen.dart';
 import 'widgets_screen.dart';
 
 /// SET-2, SET-4, SET-5, MON-2.
@@ -22,17 +24,16 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 32),
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 24),
         children: [
           const SectionHeader('Appearance'),
-          RadioGroup<ThemeMode>(
-            groupValue: state.themeMode,
-            onChanged: (m) => state.setThemeMode(m!),
-            child: const Column(children: [
-              RadioListTile(value: ThemeMode.system, title: Text('Follow system')),
-              RadioListTile(value: ThemeMode.light, title: Text('Light')),
-              RadioListTile(value: ThemeMode.dark, title: Text('Dark')),
-            ]),
+          ListTile(
+            leading: const Icon(Icons.palette_outlined),
+            title: const Text('Theme'),
+            subtitle: Text('${themeModeName(state.themeMode)} · ${paletteName(state.paletteId)}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const ThemeScreen())),
           ),
           SwitchListTile(
             secondary: const Icon(Icons.vibration),

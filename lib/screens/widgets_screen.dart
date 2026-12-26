@@ -90,7 +90,7 @@ class WidgetsScreen extends StatelessWidget {
                 const SectionHeader('Which habit?'),
                 for (final h in habits)
                   ListTile(
-                    leading: Icon(habitIcon(h.icon), color: Color(h.color)),
+                    leading: Icon(habitIcon(h.icon), color: habitColor(ctx, h.color)),
                     title: Text(h.name),
                     onTap: () => Navigator.pop(ctx, h),
                   ),

@@ -2,6 +2,8 @@ package com.asmit.habit_builder
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.res.Resources
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
@@ -63,8 +65,26 @@ class MainActivity : FlutterActivity() {
                     view("https://play.google.com/store/apps/details?id=$packageName"),
             )
             "requestReview" -> requestReview(result)
+            "matchWindow" -> {
+                matchWindow(call.argument("mode")!!, call.argument("dark")!!)
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
+    }
+
+    private fun matchWindow(mode: String, dark: Boolean) {
+        // Android 15 forces dark system buttons while the window behind Flutter is light.
+        window.setBackgroundDrawable(ColorDrawable(if (dark) 0xFF0A0A0A.toInt() else 0xFFEBEBED.toInt()))
+        // Android 12+ keeps this for the next start, so a dark app doesn't open with a white flash.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        splashScreen.setSplashScreenTheme(
+            when (mode) {
+                "dark" -> R.style.SplashDark
+                "light" -> R.style.SplashLight
+                else -> Resources.ID_NULL
+            },
+        )
     }
 
     private fun appInfo(): Map<String, Any> {

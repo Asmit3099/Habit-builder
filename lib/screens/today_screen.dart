@@ -5,10 +5,13 @@ import 'package:provider/provider.dart';
 import '../data/app_state.dart';
 import '../models/models.dart';
 import '../ui/common.dart';
+import '../ui/palettes.dart';
+import '../ui/pill_nav.dart';
 import '../utils/dates.dart';
 import 'chores_screen.dart';
 import 'habit_detail_screen.dart';
 import 'habit_edit_screen.dart';
+import 'home_actions.dart';
 import 'settings_screen.dart';
 import 'task_sheet.dart';
 import 'timer_screen.dart';
@@ -67,6 +70,7 @@ class _TodayScreenState extends State<TodayScreen> {
             ],
           ),
         ),
+      if (isToday && state.offerNewLook) const _NewLookCard(),
       if (isToday) const _BackupNudge(),
     ];
 
@@ -160,21 +164,9 @@ class _TodayScreenState extends State<TodayScreen> {
             Text(DateFormat('EEEE, d MMMM').format(now), style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Settings',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
-          ),
-        ],
+        actions: homeActions(context),
       ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'today-fab',
-        tooltip: 'Add',
-        onPressed: () => _showAddMenu(context),
-        child: const Icon(Icons.add),
-      ),
-      body: ListView(padding: const EdgeInsets.only(bottom: 96), children: children),
+      body: ListView(padding: barPadding(context), children: children),
     );
   }
 
@@ -185,48 +177,49 @@ class _TodayScreenState extends State<TodayScreen> {
     if (h < 17) return 'Good afternoon';
     return 'Good evening';
   }
+}
 
-  void _showAddMenu(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Row(
-            children: [
-              _AddOption(
-                icon: Icons.task_alt,
-                label: 'Task',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  showTaskSheet(context);
-                },
-              ),
-              const SizedBox(width: 12),
-              _AddOption(
-                icon: Icons.repeat,
-                label: 'Habit',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => const HabitEditScreen()));
-                },
-              ),
-              const SizedBox(width: 12),
-              _AddOption(
-                icon: Icons.cleaning_services_outlined,
-                label: 'Chore list',
-                onTap: () {
-                  Navigator.pop(ctx);
-                  showChoreListEditor(context);
-                },
-              ),
-            ],
-          ),
+/// The add button on Today: a task, a habit or a chore list.
+void showAddMenu(BuildContext context) {
+  showModalBottomSheet(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Row(
+          children: [
+            _AddOption(
+              icon: Icons.task_alt,
+              label: 'Task',
+              onTap: () {
+                Navigator.pop(ctx);
+                showTaskSheet(context);
+              },
+            ),
+            const SizedBox(width: 12),
+            _AddOption(
+              icon: Icons.repeat,
+              label: 'Habit',
+              onTap: () {
+                Navigator.pop(ctx);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const HabitEditScreen()));
+              },
+            ),
+            const SizedBox(width: 12),
+            _AddOption(
+              icon: Icons.cleaning_services_outlined,
+              label: 'Chore list',
+              onTap: () {
+                Navigator.pop(ctx);
+                showChoreListEditor(context);
+              },
+            ),
+          ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _AddOption extends StatelessWidget {
@@ -274,7 +267,7 @@ class _HabitRow extends StatelessWidget {
     final state = context.read<AppState>();
     final done = state.isHabitDoneOn(habit, day);
     final s = state.streakFor(habit);
-    final color = Color(habit.color);
+    final color = habitColor(context, habit.color);
     final scheme = Theme.of(context).colorScheme;
     final subtitle = s.current > 0
         ? null
@@ -285,37 +278,37 @@ class _HabitRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
-        decoration: BoxDecoration(
-          color: done ? color.withValues(alpha: 0.12) : scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: ListTile(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          contentPadding: const EdgeInsets.only(left: 4, right: 12),
-          leading: TickButton(
-            done: done,
-            color: color,
-            enabled: enabled,
-            label: done ? '${habit.name}, done. Tap to undo' : 'Mark ${habit.name} done',
-            onTap: () => state.toggleHabit(habit, day),
-          ),
-          title: Text(habit.name,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: done ? scheme.onSurfaceVariant : null,
-              )),
-          subtitle: subtitle == null ? null : Text(subtitle),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (s.current > 0) StreakChip(count: s.current, unit: s.unit),
-              const SizedBox(width: 8),
-              Icon(habitIcon(habit.icon), color: color),
-            ],
-          ),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => HabitDetailScreen(habitId: habit.id!)),
+        decoration: habitCard(context, color, done: done),
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            contentPadding: const EdgeInsets.only(left: 4, right: 12),
+            leading: TickButton(
+              done: done,
+              color: color,
+              enabled: enabled,
+              label: done ? '${habit.name}, done. Tap to undo' : 'Mark ${habit.name} done',
+              onTap: () => state.toggleHabit(habit, day),
+            ),
+            title: Text(habit.name,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: done ? scheme.onSurfaceVariant : null,
+                )),
+            subtitle: subtitle == null ? null : Text(subtitle),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (s.current > 0) StreakChip(count: s.current, unit: s.unit),
+                const SizedBox(width: 8),
+                Icon(habitIcon(habit.icon), color: color),
+              ],
+            ),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => HabitDetailScreen(habitId: habit.id!)),
+            ),
           ),
         ),
       ),
@@ -365,6 +358,13 @@ class _WeekStrip extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: isSel ? scheme.primaryContainer : null,
                         borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isSel
+                              ? scheme.primary.withValues(alpha: 0.5)
+                              : isToday
+                                  ? scheme.outlineVariant
+                                  : Colors.transparent,
+                        ),
                       ),
                       child: Column(
                         children: [
@@ -386,7 +386,7 @@ class _WeekStrip extends StatelessWidget {
                                   backgroundColor: scheme.surfaceContainerHighest,
                                 ),
                                 if (!future && total > 0 && done == total)
-                                  Icon(Icons.check_rounded, size: 16, color: scheme.primary)
+                                  Icon(Icons.check_rounded, size: 16, color: AppColors.of(context).fill)
                                 else
                                   Text('${d.day}',
                                       style: t.labelMedium?.copyWith(
@@ -434,10 +434,11 @@ class _Header extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: t.colorScheme.primary.withValues(alpha: 0.22)),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [t.colorScheme.primaryContainer, t.colorScheme.tertiaryContainer],
+            colors: [t.colorScheme.primaryContainer, t.colorScheme.surfaceContainerLow],
           ),
         ),
         padding: const EdgeInsets.all(18),
@@ -455,13 +456,13 @@ class _Header extends StatelessWidget {
                         key: ValueKey(message),
                         style: t.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
-                          color: t.colorScheme.onPrimaryContainer,
+                          color: t.colorScheme.onSurface,
                         )),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     total == 0 ? '$focus min focused' : '$pct% complete · $focus min focused',
-                    style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onPrimaryContainer),
+                    style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 12),
                   if (isToday)
@@ -472,6 +473,57 @@ class _Header extends StatelessWidget {
                     ),
                 ],
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown once to people who used the app before palettes existed.
+class _NewLookCard extends StatelessWidget {
+  const _NewLookCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.read<AppState>();
+    final t = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(Icons.palette_outlined, color: t.colorScheme.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text('New: Green & Black',
+                    style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+              ),
+            ]),
+            const SizedBox(height: 6),
+            const Text('A dark look that lets your habit colours stand out. '
+                'There are more themes in Settings.'),
+            const SizedBox(height: 4),
+            OverflowBar(
+              alignment: MainAxisAlignment.end,
+              spacing: 8,
+              children: [
+                TextButton(
+                  onPressed: () => state.answerNewLook(accept: false),
+                  child: const Text('Keep my look'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    state.answerNewLook(accept: true);
+                    showSnack(context, 'You can change it in Settings > Theme.');
+                  },
+                  child: const Text('Try it'),
+                ),
+              ],
             ),
           ],
         ),
