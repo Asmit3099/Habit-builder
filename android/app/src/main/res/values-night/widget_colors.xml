@@ -7,4 +7,6 @@
     <color name="widget_text_dim">#A9B5B0</color>
     <color name="widget_primary">#82D5C6</color>
     <color name="widget_outline">#3F4946</color>
+    <color name="widget_survived">#63D471</color>
+    <color name="widget_relapsed">#FF6B6B</color>
 </resources>

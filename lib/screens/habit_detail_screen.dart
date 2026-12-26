@@ -279,7 +279,7 @@ class _TodayCard extends StatelessWidget {
     return AnimatedContainer(
       duration: motion(context, 250),
       padding: const EdgeInsets.fromLTRB(6, 8, 14, 10),
-      decoration: habitCard(context, color, done: e.done),
+      decoration: habitDayCard(context, h, e),
       child: Material(
         type: MaterialType.transparency,
         child: Column(
@@ -377,7 +377,6 @@ class HabitHeatmap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = habitColor(context, habit.color);
     final first = DateTime(month.year, month.month, 1);
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
     final lead = (first.weekday - weekStartDay + 7) % 7;
@@ -408,7 +407,7 @@ class HabitHeatmap extends StatelessWidget {
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(8),
-            border: outlined ? Border.all(color: color, width: 2) : null,
+            border: outlined ? Border.all(color: openColor(context, habit), width: 2) : null,
           ),
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -430,17 +429,17 @@ class HabitHeatmap extends StatelessWidget {
   }
 }
 
-/// Background, mark and icon of a day. A relapse or a day off is never red.
+/// Background, mark and icon of a day.
 (Color?, Color, IconData?) _look(BuildContext context, Habit habit, DayStatus status) {
   final scheme = Theme.of(context).colorScheme;
   final color = habitColor(context, habit.color);
   return switch (status) {
-    DayStatus.done => (color, onHabitColor(color), habit.isQuit ? survivedIcon : Icons.check),
+    DayStatus.done => (doneColor(context, habit), onHabitColor(doneColor(context, habit)), habit.isQuit ? survivedIcon : Icons.check),
     DayStatus.partly => (color.withValues(alpha: 0.26), scheme.onSurface, null),
     DayStatus.missed when habit.isQuit => (scheme.surfaceContainerHighest, scheme.onSurfaceVariant, null),
     DayStatus.missed => (scheme.errorContainer, scheme.onErrorContainer, Icons.close),
     DayStatus.rest => (color.withValues(alpha: 0.1), color, Icons.fiber_manual_record),
-    DayStatus.slip => (relapsedColors(context).$1, relapsedColors(context).$2, relapsedIcon),
+    DayStatus.slip => (relapsedRed(context), onHabitColor(relapsedRed(context)), relapsedIcon),
     DayStatus.notScheduled => (null, scheme.onSurfaceVariant, null),
     DayStatus.pending => (null, scheme.onSurface, null),
     DayStatus.future => (null, scheme.outline, null),

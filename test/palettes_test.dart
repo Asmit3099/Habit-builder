@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_builder/ui/palettes.dart';
@@ -41,6 +43,24 @@ void main() {
           final ring = contrast(p.fill(b), s.surfaceContainerLow);
           if (ring < 3) weak.add('${p.id} ${b.name}: ring ${ring.toStringAsFixed(2)}');
         }
+      }
+    }
+    expect(weak, isEmpty);
+  });
+
+  test('survived and relapsed are readable in every palette, and the same in widgets', () {
+    final weak = <String>[];
+    for (final (name, color) in [('survived', survivedColor), ('relapsed', relapsedColor)]) {
+      for (final b in Brightness.values) {
+        for (final p in appPalettes) {
+          final v = contrast(color(b), p.scheme(b, pureBlack: false).surfaceContainerLow);
+          if (v < 4.5) weak.add('$name ${b.name} on ${p.id} ${v.toStringAsFixed(2)}');
+        }
+        if (contrast(onHabitColor(color(b)), color(b)) < 4.5) weak.add('$name ${b.name} button');
+        final dir = b == Brightness.dark ? 'values-night' : 'values';
+        final xml = File('android/app/src/main/res/$dir/widget_colors.xml').readAsStringSync();
+        final hex = RegExp('name="widget_$name">#(\\w{6})<').firstMatch(xml)![1]!;
+        expect(Color(0xFF000000 | int.parse(hex, radix: 16)), color(b), reason: '$name $dir');
       }
     }
     expect(weak, isEmpty);

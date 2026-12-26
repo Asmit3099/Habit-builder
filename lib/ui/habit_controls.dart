@@ -11,6 +11,7 @@ import '../screens/habit_day_sheet.dart' show showAddAmount;
 import '../utils/dates.dart';
 import 'celebration.dart' show Haptics;
 import 'common.dart';
+import 'palettes.dart';
 
 /// How far the goal of [day] (or its week) is, from 0 to 1. Null when there
 /// is nothing to fill: a plain tick, or a habit without a goal.
@@ -69,11 +70,21 @@ void resetDay(BuildContext context, Habit h, DateTime day) {
 const IconData survivedIcon = Icons.shield_rounded;
 const IconData relapsedIcon = Icons.close_rounded;
 
-/// Fill and mark of a relapse. Clear to see, but not an alarm: no red.
-(Color, Color) relapsedColors(BuildContext context) {
-  final scheme = Theme.of(context).colorScheme;
-  return (scheme.inverseSurface, scheme.onInverseSurface);
-}
+Color survivedGreen(BuildContext context) => survivedColor(Theme.of(context).brightness);
+Color relapsedRed(BuildContext context) => relapsedColor(Theme.of(context).brightness);
+
+/// What a finished day of [h] is filled with.
+Color doneColor(BuildContext context, Habit h) =>
+    h.isQuit ? survivedGreen(context) : habitColor(context, h.color);
+
+/// Outlines and faint days that say nothing yet. Neutral for a quit habit,
+/// where a red or green habit colour would look like an answer.
+Color openColor(BuildContext context, Habit h) =>
+    h.isQuit ? Theme.of(context).colorScheme.onSurfaceVariant : habitColor(context, h.color);
+
+/// The card of a habit, tinted once [e] is done.
+BoxDecoration habitDayCard(BuildContext context, Habit h, DayEntry e) =>
+    habitCard(context, e.done ? doneColor(context, h) : habitColor(context, h.color), done: e.done);
 
 /// Marks a relapse on a quit habit. Kind words, no alarm.
 void markRelapsed(BuildContext context, Habit h, DateTime day) {
@@ -103,10 +114,7 @@ class QuitButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final scheme = Theme.of(context).colorScheme;
     final e = state.entryOn(habit, day);
-    final color = habitColor(context, habit.color);
-    final (relapsed, onRelapsed) = relapsedColors(context);
     void clear() {
       Haptics.tick(false);
       state.setDay(habit, day, DayEntry.none);
@@ -120,9 +128,7 @@ class QuitButtons extends StatelessWidget {
             label: 'Survived',
             icon: survivedIcon,
             chosen: e.done,
-            line: color,
-            fill: color,
-            onFill: onHabitColor(color),
+            color: survivedGreen(context),
             onTap: !enabled
                 ? null
                 : e.done
@@ -140,9 +146,7 @@ class QuitButtons extends StatelessWidget {
             label: 'Relapsed',
             icon: relapsedIcon,
             chosen: e.mark == DayMark.slip,
-            line: scheme.onSurface,
-            fill: relapsed,
-            onFill: onRelapsed,
+            color: relapsedRed(context),
             onTap: !enabled
                 ? null
                 : e.mark == DayMark.slip
@@ -161,9 +165,7 @@ class _Answer extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.chosen,
-    required this.line,
-    required this.fill,
-    required this.onFill,
+    required this.color,
     required this.onTap,
   });
 
@@ -172,10 +174,8 @@ class _Answer extends StatelessWidget {
   final IconData icon;
   final bool chosen;
 
-  /// Icon, text and outline before it is chosen.
-  final Color line;
-  final Color fill;
-  final Color onFill;
+  /// Icon, text and outline, and the whole button once it is chosen.
+  final Color color;
   final VoidCallback? onTap;
 
   @override
@@ -183,10 +183,10 @@ class _Answer extends StatelessWidget {
     final t = Theme.of(context);
     final off = onTap == null && !chosen;
     final fg = chosen
-        ? onFill
+        ? onHabitColor(color)
         : off
             ? t.disabledColor
-            : line;
+            : color;
     return Semantics(
       container: true,
       button: true,
@@ -199,9 +199,9 @@ class _Answer extends StatelessWidget {
       child: AnimatedContainer(
         duration: motion(context, 180),
         decoration: BoxDecoration(
-          color: chosen ? fill : fill.withValues(alpha: 0),
+          color: chosen ? color : color.withValues(alpha: 0),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: chosen ? fill : fg.withValues(alpha: 0.5), width: 1.5),
+          border: Border.all(color: chosen ? color : fg.withValues(alpha: 0.6), width: 1.5),
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -333,9 +333,11 @@ class DayCircle extends StatelessWidget {
     final isToday = key == todayKey();
     final amount = state.amountOn(habit, day);
     final done = status == DayStatus.done;
-    final (relapsed, onRelapsed) = relapsedColors(context);
+    final filled = doneColor(context, habit);
+    final open = openColor(context, habit);
+    final relapsed = relapsedRed(context);
     final future = status == DayStatus.future;
-    final inside = done ? onHabitColor(color) : color;
+    final inside = onHabitColor(filled);
     // Amounts show their number; the rest shows a mark, or the date. Between
     // amounts a date would look like one.
     final Widget child = switch (status) {
@@ -346,7 +348,7 @@ class DayCircle extends StatelessWidget {
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: done ? inside : scheme.onSurface),
         ),
       DayStatus.rest => Icon(_restIcon, size: 10, color: color),
-      DayStatus.slip => Icon(relapsedIcon, size: 20, color: onRelapsed),
+      DayStatus.slip => Icon(relapsedIcon, size: 20, color: onHabitColor(relapsed)),
       _ => Text(
           habit.isMeasure || habit.isCounted ? '–' : '${day.day}',
           style: TextStyle(fontSize: 14, color: future ? scheme.outline : scheme.onSurfaceVariant),
@@ -393,16 +395,16 @@ class DayCircle extends StatelessWidget {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: switch (status) {
-                          DayStatus.done => color,
+                          DayStatus.done => filled,
                           DayStatus.partly => color.withValues(alpha: 0.24),
                           DayStatus.slip => relapsed,
                           _ => null,
                         },
                         border: switch (status) {
-                          DayStatus.future || DayStatus.slip => null,
+                          DayStatus.future || DayStatus.slip || DayStatus.done => null,
                           DayStatus.notScheduled => Border.all(color: scheme.outlineVariant),
-                          _ when isToday => Border.all(color: color, width: 2.4),
-                          _ => Border.all(color: color.withValues(alpha: 0.45), width: 1.4),
+                          _ when isToday => Border.all(color: open, width: 2.4),
+                          _ => Border.all(color: open.withValues(alpha: 0.45), width: 1.4),
                         },
                       ),
                       child: FittedBox(fit: BoxFit.scaleDown, child: child),

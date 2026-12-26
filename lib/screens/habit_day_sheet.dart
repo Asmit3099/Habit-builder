@@ -324,6 +324,7 @@ class _DaySheetState extends State<_DaySheet> {
   List<Widget> _choices() => [
         _Choice(
           icon: _h.isQuit ? survivedIcon : Icons.check_rounded,
+          color: _h.isQuit ? survivedGreen(context) : null,
           title: _h.isQuit ? 'Survived' : 'Done',
           text: _h.isQuit ? 'You stayed away from it' : null,
           selected: _before.done,
@@ -332,6 +333,7 @@ class _DaySheetState extends State<_DaySheet> {
         if (_h.isQuit)
           _Choice(
             icon: relapsedIcon,
+            color: relapsedRed(context),
             title: 'Relapsed',
             text: 'Starts the streak again. Your best stays.',
             selected: _before.mark == DayMark.slip,
@@ -358,11 +360,14 @@ class _DaySheetState extends State<_DaySheet> {
 }
 
 class _Choice extends StatelessWidget {
-  const _Choice({required this.icon, required this.title, required this.selected, required this.onTap, this.text});
+  const _Choice({required this.icon, required this.title, required this.selected, required this.onTap, this.text, this.color});
 
   final IconData icon;
   final String title;
   final String? text;
+
+  /// The icon's own colour, chosen or not.
+  final Color? color;
   final bool selected;
   final VoidCallback onTap;
 
@@ -377,7 +382,7 @@ class _Choice extends StatelessWidget {
           width: 24,
           child: Icon(icon,
               size: icon == Icons.fiber_manual_record ? 14 : 24,
-              color: selected ? scheme.primary : scheme.onSurfaceVariant),
+              color: color ?? (selected ? scheme.primary : scheme.onSurfaceVariant)),
         ),
         title: Text(title, style: TextStyle(fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
         subtitle: text == null ? null : Text(text!),

@@ -149,6 +149,15 @@ Format: **Problem** → **Fix** → **Avoid next time**
 - **Problem:** onboarding saved `themeMode = dark` although nobody had chosen it, so changing the default to "follow the phone" doesn't reach those installs.
 - **Fix/Avoid:** save a setting only when the user chooses it.
 
+### 38. The stopwatch clock sat at the left edge
+- **Problem:** a `Column` in a `SingleChildScrollView` is only as wide as its widest child. Pomodoro and Timer had something full width below the clock, the stopwatch and a running countdown had not, so the page shrank and moved left. The layout tests only opened the default mode.
+- **Fix:** a `SizedBox(width: double.infinity)` in the column.
+- **Avoid:** test every mode of a screen, and check positions, not only that nothing overflows.
+
+### 39. Colours that carry meaning must not depend on the habit's colour
+- **Problem:** Survived used the habit's own colour and Relapsed a neutral one. On a red habit, Survived came out red.
+- **Fix:** green and red are fixed in both themes. Days without an answer are neutral on quit habits.
+
 ## Installing on phones
 
 ### 23. "App not installed as package conflicts with an existing package"

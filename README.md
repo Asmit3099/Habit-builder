@@ -51,6 +51,7 @@ The bundle is written to `build/app/outputs/bundle/release/app-release.aab`.
 | Measurable | The daily goal is reached; without a daily goal, any amount | Plus asks how much to add; Edit and Reset are next to it |
 
 - `habit_log.done = 1` always means "this day counts". `value` holds the amount or number of times, `state` holds `rest` or `slip` (shown as "Relapsed").
+- Survived is green and Relapsed is red whatever colour the habit has (`survivedColor` and `relapsedColor` in `lib/ui/palettes.dart`, and `widget_colors.xml` for widgets).
 - Every change goes through `AppState.setDay`. Days keep what they earned: a new goal applies from today on.
 - Weekly goals (X days a week, or an amount a week) have streaks in weeks. Rest days are passed over and never break a streak.
 - Units are in `lib/logic/units.dart`. Focus sessions add their minutes to linked habits measured in min, hr or sec.

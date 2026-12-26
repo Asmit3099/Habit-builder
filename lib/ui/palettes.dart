@@ -290,6 +290,11 @@ double contrast(Color a, Color b) {
   return la > lb ? (la + 0.05) / (lb + 0.05) : (lb + 0.05) / (la + 0.05);
 }
 
+/// Green for a survived day and red for a relapse, in every theme and for
+/// every habit colour. Widgets have the same ones in widget_colors.xml.
+Color survivedColor(Brightness b) => Color(b == Brightness.dark ? 0xFF63D471 : 0xFF2E7D32);
+Color relapsedColor(Brightness b) => Color(b == Brightness.dark ? 0xFFFF6B6B : 0xFFC62828);
+
 /// Check-mark colour on a solid habit colour: white while it is clear enough
 /// (3:1, the minimum for icons), otherwise near-black.
 Color onHabitColor(Color c) => contrast(Colors.white, c) >= 3 ? Colors.white : _nearBlack;

@@ -299,7 +299,7 @@ class _HabitRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: AnimatedContainer(
         duration: motion(context, 250),
-        decoration: habitCard(context, color, done: done),
+        decoration: habitDayCard(context, habit, e),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(

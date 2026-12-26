@@ -7,4 +7,7 @@
     <color name="widget_text_dim">#4A5753</color>
     <color name="widget_primary">#006B5F</color>
     <color name="widget_outline">#C3CECA</color>
+    <!-- Same as in palettes.dart. -->
+    <color name="widget_survived">#2E7D32</color>
+    <color name="widget_relapsed">#C62828</color>
 </resources>

@@ -234,7 +234,7 @@ class _HabitCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       child: AnimatedContainer(
         duration: motion(context, 250),
-        decoration: habitCard(context, color, done: e.done),
+        decoration: habitDayCard(context, h, e),
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(

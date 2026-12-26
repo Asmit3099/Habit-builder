@@ -58,8 +58,11 @@ class TimerScreen extends StatelessWidget {
             final dial = math.min(c.maxWidth - 48, 300.0).clamp(180.0, 300.0);
             return SingleChildScrollView(
               padding: const EdgeInsets.all(16),
+              // Full width, or a mode with nothing wide in it (the stopwatch,
+              // a running countdown) ends up at the left edge.
               child: Column(
                 children: [
+                  const SizedBox(width: double.infinity),
                   SegmentedButton<TimerMode>(
                     // No icons: with them, the names break in two on narrow phones.
                     showSelectedIcon: false,

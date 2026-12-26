@@ -164,6 +164,24 @@ void main() {
     }
   });
 
+  testWidgets('the clock is in the middle in every timer mode', (tester) async {
+    await showScreen(tester, await busyState(), const TimerScreen());
+    double clock() => tester.getCenter(find.byType(CircularProgressIndicator)).dx;
+    for (final mode in ['Pomodoro', 'Timer', 'Stopwatch']) {
+      await tester.tap(find.text(mode));
+      await tester.pumpAndSettle();
+      expect(clock(), phone.width / 2, reason: mode);
+    }
+    // While a countdown runs, its wide slider is gone as well.
+    final screen = tester.element(find.byType(TimerScreen));
+    screen.read<FocusTimerController>().state =
+        TimerState(mode: TimerMode.countdown, durationSec: 600)..status = TimerStatus.paused;
+    screen.markNeedsBuild();
+    await tester.pumpAndSettle();
+    expect(find.text('Resume'), findsOneWidget);
+    expect(clock(), phone.width / 2, reason: 'countdown under way');
+  });
+
   testWidgets('the new look card is shown once and applies the theme', (tester) async {
     final s = await busyState();
     await s.setMeta('palette', null);

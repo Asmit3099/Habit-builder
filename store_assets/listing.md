@@ -58,6 +58,9 @@ MAKE IT YOURS
 **Screenshots (in order):** `store_assets/screenshots/1_today.png` … `6_stats.png` (1080×1920)
 **Icon:** `store_assets/play_icon_512.png` · **Feature graphic:** `store_assets/feature_graphic_1024x500.png`
 
+**Release notes for v1.3.2:**
+Survived is now green and Relapsed is red, everywhere in the app and on every widget. Fixed: the stopwatch clock is back in the middle.
+
 **Release notes for v1.3.1:**
 Quit habits now have two clear buttons, Survived and Relapsed, in the app and on every widget. Plus on a measurable habit asks how much to add, and Edit and Reset are right next to it. The app follows your phone's light or dark mode from the start.
 
