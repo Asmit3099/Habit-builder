@@ -127,6 +127,13 @@ Format: **Problem** → **Fix** → **Avoid next time**
 - **Problem:** an edit script matched single-line text but not multi-line text, because the target file had Windows line endings. Half the edits applied, and a build was started on the half-edited files.
 - **Fix/Avoid:** read with `.replace('\r\n', '\n')` before matching, exit with an error when any edit is missing, and chain the build with `&&` so it can't start on a partial edit.
 
+## Installing on phones
+
+### 23. "App not installed as package conflicts with an existing package"
+- **Problem:** the 1.1.0 APK would not install over the first test APKs (`release_apk/`). Those were signed with the debug key because `key.properties` did not exist yet, and Android refuses an update signed with a different key (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`).
+- **Fix:** in the old app, Settings > Export backup and check that the file is in Downloads. Uninstall, install the new APK, choose "Start empty", then Settings > Import backup. Checked from 1.0.0 to 1.1.0: every table came back identical.
+- **Avoid:** share only APKs signed with the upload key (`apksigner verify --print-certs` must not say "Android Debug"). Copies from Google Play will probably conflict too, because Play signs with its own key.
+
 ## Process lessons (what to do differently from the start)
 
 1. **Verify on a device before saying "done".** The first "final output" `.aab` crashed on launch.
