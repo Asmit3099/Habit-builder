@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/widget_bg" android:fitsSystemWindows="true" android:orientation="vertical">
+    <TextView
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:accessibilityHeading="true"
+        android:paddingStart="20dp" android:paddingTop="24dp" android:paddingEnd="20dp"
+        android:text="@string/widget_config_title"
+        android:textColor="@color/widget_text" android:textSize="26sp" android:textStyle="bold" />
+    <TextView
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingStart="20dp" android:paddingTop="4dp" android:paddingEnd="20dp" android:paddingBottom="12dp"
+        android:text="@string/widget_config_subtitle"
+        android:textColor="@color/widget_text_dim" android:textSize="14sp" />
+    <ListView
+        android:id="@+id/list"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:clipToPadding="false" android:divider="@null"
+        android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingBottom="16dp" />
+    <LinearLayout
+        android:id="@+id/empty"
+        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:gravity="center" android:orientation="vertical" android:padding="32dp" android:visibility="gone">
+        <TextView
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:gravity="center" android:text="@string/widget_config_empty"
+            android:textColor="@color/widget_text" android:textSize="16sp" />
+        <Button
+            android:id="@+id/open_app"
+            android:layout_width="wrap_content" android:layout_height="48dp" android:layout_marginTop="20dp"
+            android:text="@string/widget_config_open" android:textAllCaps="false" />
+    </LinearLayout>
+</LinearLayout>

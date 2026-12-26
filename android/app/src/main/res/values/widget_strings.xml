@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_card_name">Habit Card</string>
+    <string name="widget_card_description">One habit: tick it off and see your last weeks at a glance</string>
+    <string name="widget_week_name">Habit Week</string>
+    <string name="widget_week_description">This week for one habit. Tap a day to fix a missed tick</string>
+    <string name="widget_list_name">All Habits</string>
+    <string name="widget_list_description">Every habit with its streak, this week and a tick button</string>
+    <string name="widget_today_name">Today Timeline</string>
+    <string name="widget_today_description">Habits, to-dos and chores for today, in time order</string>
+
+    <string name="widget_list_title">Today\'s habits</string>
+    <string name="widget_today_title">Today</string>
+    <string name="widget_count">%1$d of %2$d</string>
+    <string name="widget_choose">Tap to choose a habit</string>
+    <string name="widget_no_habits">No habits yet</string>
+    <string name="widget_nothing_today">Nothing due today</string>
+    <string name="widget_open_app">Tap to open Habit Builder</string>
+    <string name="widget_streak_start">Start your streak today</string>
+    <string name="widget_week_progress">This week %1$d of %2$d</string>
+    <string name="widget_focus_minutes">%1$d min focus</string>
+    <string name="widget_not_due">Not due today</string>
+    <string name="widget_overdue">Overdue</string>
+    <string name="widget_any_time">Any time</string>
+    <string name="widget_next">Next · %1$s</string>
+    <string name="widget_mark_done">Mark %1$s done</string>
+    <string name="widget_mark_undone">%1$s is done. Tap to undo</string>
+    <string name="widget_streak_days">%1$d day streak</string>
+    <string name="widget_streak_weeks">%1$d week streak</string>
+
+    <string name="widget_config_title">Choose a habit</string>
+    <string name="widget_config_subtitle">It will show on your home screen</string>
+    <string name="widget_config_empty">Add a habit in Habit Builder first, then add the widget again.</string>
+    <string name="widget_config_open">Open Habit Builder</string>
+</resources>

@@ -5,9 +5,12 @@ import 'package:provider/provider.dart';
 import '../config.dart';
 import '../data/app_state.dart';
 import '../services/backup.dart';
+import '../services/native_bridge.dart';
 import '../services/notifications.dart';
 import '../ui/common.dart';
 import '../utils/dates.dart';
+import 'feedback_screen.dart';
+import 'widgets_screen.dart';
 
 /// SET-2, SET-4, SET-5, MON-2.
 class SettingsScreen extends StatelessWidget {
@@ -37,6 +40,14 @@ class SettingsScreen extends StatelessWidget {
             subtitle: const Text('Gentle vibration when you tick things off'),
             value: state.hapticsEnabled,
             onChanged: state.setHapticsEnabled,
+          ),
+          ListTile(
+            leading: const Icon(Icons.widgets_outlined),
+            title: const Text('Home screen widgets'),
+            subtitle: const Text('Tick habits without opening the app'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const WidgetsScreen())),
           ),
           const SectionHeader('Week'),
           ListTile(
@@ -176,6 +187,24 @@ class SettingsScreen extends StatelessWidget {
             subtitle: const Text('Replaces all current data with the backup file'),
             onTap: () => _import(context, state),
           ),
+          const SectionHeader('Feedback'),
+          ListTile(
+            leading: const Icon(Icons.forum_outlined),
+            title: const Text('Send feedback'),
+            subtitle: const Text('Suggest an idea, report a problem or ask a question'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const FeedbackScreen())),
+          ),
+          ListTile(
+            leading: const Icon(Icons.star_outline_rounded),
+            title: const Text('Rate on Google Play'),
+            subtitle: const Text('Opens the Play Store page'),
+            onTap: () async {
+              final ok = await NativeBridge.openStorePage();
+              if (!ok && context.mounted) showSnack(context, 'Could not open Google Play.');
+            },
+          ),
           const SectionHeader('About'),
           ListTile(
             leading: const Icon(Icons.shield_outlined),
@@ -191,6 +220,7 @@ class SettingsScreen extends StatelessWidget {
                     'focus history are stored only on this device and in your own Android backup.\n\n'
                     'The app does not use the internet, shows no ads and contains no analytics '
                     'or tracking.\n\n'
+                    'Feedback you write is only sent if you send it yourself from your email app.\n\n'
                     'Full policy: ${AppConfig.privacyPolicyUrl}',
                   ),
                 ),
@@ -201,7 +231,7 @@ class SettingsScreen extends StatelessWidget {
           AboutListTile(
             icon: const Icon(Icons.info_outline),
             applicationName: AppConfig.appName,
-            applicationVersion: '1.0.0',
+            applicationVersion: NativeBridge.info.version,
             applicationLegalese: 'Habits, to-dos, focus timer and weekly chores in one app.',
           ),
         ],

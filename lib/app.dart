@@ -9,6 +9,9 @@ import 'screens/onboarding_screen.dart';
 
 const Color _seed = Color(0xFF00897B);
 
+/// Lets a tap on a home screen widget open a habit from outside the widget tree.
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
 class HabitBuilderApp extends StatelessWidget {
   const HabitBuilderApp({super.key});
 
@@ -126,6 +129,7 @@ class HabitBuilderApp extends StatelessWidget {
         final dark = ColorScheme.fromSeed(seedColor: darkSeed, brightness: Brightness.dark);
         return MaterialApp(
           title: AppConfig.appName,
+          navigatorKey: appNavigatorKey,
           debugShowCheckedModeBanner: false,
           themeMode: themeMode,
           theme: _theme(light),

@@ -16,9 +16,11 @@ Fully offline Android app built with Flutter, from `PRD — Habit + Todo + Timer
 | `lib/logic/` | Streaks, heatmap statuses, weekly chore reset (pure, unit-tested) |
 | `lib/services/` | Reminders, focus timer + foreground service, backup |
 | `lib/screens/` | Today, Habits, To-dos, Chores, Stats, Timer, Settings, Onboarding |
+| `android/app/src/main/kotlin/.../widget/` | Home screen widgets (Kotlin). See [Home screen widgets](#home-screen-widgets) |
 | `lib/ui/` | Shared widgets (tick button, progress ring, week dots, streak chip), confetti and haptics |
-| `lib/config.dart` | App name and **privacy policy URL: edit before release** |
-| `test/logic_test.dart` | Tests for streaks, skipped-week chore resets, timer state |
+| `lib/config.dart` | App name, feedback email and **privacy policy URL: edit before release** |
+| `test/` | Tests for streaks, chore resets, timer state, feedback, and Dart/Kotlin widget parity |
+| `android/app/src/test/` | Kotlin tests for the widgets' streak and reset rules |
 | `tool/make_icons.py` | Renders Play icon, feature graphic and legacy launcher PNGs |
 | `store_assets/` | 512×512 Play icon, 1024×500 feature graphic, phone screenshots |
 | `docs/privacy-policy.html` | Privacy policy to host on GitHub Pages |
@@ -31,10 +33,34 @@ flutter test
 ```
 
 ```powershell
+cd android; ./gradlew :app:testDebugUnitTest
+```
+
+```powershell
 flutter build appbundle --release
 ```
 
 The bundle is written to `build/app/outputs/bundle/release/app-release.aab`.
+
+## Home screen widgets
+
+| Widget | Shows | Ticks |
+|---|---|---|
+| Today Timeline | Today's habits, to-dos and chores in time order | All three |
+| All Habits | Every habit with streak and this week | Today |
+| Habit Card | One habit: streak and a heat grid of past weeks | Today |
+| Habit Week | One habit: this week's seven days | Any of the last 7 days |
+
+- Widgets are native Kotlin and read `habit_builder.db` directly (`WidgetStore.kt`), so they work and roll over at midnight without the app running. **When a table or column changes, update `WidgetStore.kt` too.**
+- `WidgetLogic.kt` repeats the streak, due-today and weekly-reset rules from `lib/logic/`. Change both together; `WidgetLogicTest.kt` covers the same cases as `test/logic_test.dart`.
+- New habit icons go in `habitIcons` (Dart) and `WidgetIcons.kt`. `test/widget_icons_test.dart` fails if they differ.
+- After a tick, `WidgetSyncService` tells the open app to reload, or runs `syncAfterWidgetTick` (`lib/main.dart`) in the background to update reminders.
+
+## Feedback and ratings
+
+- **Settings > Send feedback** opens the user's email app with a draft to `AppConfig.feedbackEmail`. The app itself sends nothing, so it needs no internet permission and Data safety stays "No data collected".
+- **Settings > Rate on Google Play** opens the store page.
+- After a streak milestone or a finished day, the app may request Google Play's own rating card: from day 7, after 5 days with ticks, at most every 30 days (`shouldAskForReview`). Play decides whether it appears, and it only works in copies installed from Google Play, so test it on a testing track. Don't put a "Do you like the app?" question in front of it: Play's policy forbids that.
 
 ## Publishing on Google Play: step by step
 

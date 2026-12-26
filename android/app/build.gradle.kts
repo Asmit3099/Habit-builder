@@ -75,6 +75,12 @@ kotlin {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // Lists in home screen widgets.
+    implementation("androidx.core:core-remoteviews:1.1.0")
+    // Google Play's own rating card. It talks to the Play Store app, so
+    // Habit Builder still needs no internet permission.
+    implementation("com.google.android.play:review:2.0.2")
+    testImplementation("junit:junit:4.13.2")
 }
 
 flutter {

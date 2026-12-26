@@ -3,6 +3,10 @@ import 'package:sqflite/sqflite.dart';
 
 /// On-device SQLite database. Bump [schemaVersion] and add a step to
 /// [_migrations] for every schema change so updates never lose data.
+///
+/// The home screen widgets read and tick this database directly, so also check
+/// android/app/src/main/kotlin/com/asmit/habit_builder/widget/WidgetStore.kt
+/// when a table or column changes.
 class AppDatabase {
   AppDatabase._(this.db);
 

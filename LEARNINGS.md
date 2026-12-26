@@ -107,6 +107,26 @@ Format: **Problem** → **Fix** → **Avoid next time**
 - **Fix:** add a timeout and `catchError` to the permission await, then re-check `state.isActive` before starting.
 - **Avoid:** any `await` on a system dialog before a state change needs a timeout and a re-check of the state afterwards. Test first-run flows on a **fresh install** (uninstall first), because permissions granted earlier hide this.
 
+## Home screen widgets (RemoteViews)
+
+### 19. Tinted outline shapes came out as solid blobs
+- **Problem:** ring and "today" outline drawables (`<shape>` with only a `<stroke>`) were drawn fully filled once `setColorFilter` tinted them, so every unticked circle looked ticked. Android fills a shape that has no `<solid>` when a colour filter is set.
+- **Fix:** add `<solid android:color="@android:color/transparent" />` to every stroke-only shape that gets tinted.
+- **Avoid:** look at a screenshot of each widget state (ticked and unticked) before trusting the layout.
+
+### 20. Widget colours were wrong in dark mode
+- **Problem:** two causes. A translucent colour filter over a white shape mixes with the white, so faint cells stayed almost white on a dark widget. Colours worked out in Kotlin while drawing also stay as they were when the phone switches theme.
+- **Fix:** tint with an opaque colour and set the see-through part with `setImageAlpha`; pass a light and a dark colour with `RemoteViews.setColorInt` (Android 12+). See `tint()` in `WidgetUpdater.kt`.
+- **Avoid:** switch the theme both ways with the widget already on screen: `adb shell cmd uimode night yes`, then `no`.
+
+### 21. No `testReleaseUnitTest` task
+- **Problem:** `gradlew :app:testReleaseUnitTest` fails with "task not found": Android Gradle Plugin 9 only creates unit test tasks for the debug build.
+- **Fix/Avoid:** run `gradlew :app:testDebugUnitTest`.
+
+### 22. Multi-line search and replace silently missed on CRLF files
+- **Problem:** an edit script matched single-line text but not multi-line text, because the target file had Windows line endings. Half the edits applied, and a build was started on the half-edited files.
+- **Fix/Avoid:** read with `.replace('\r\n', '\n')` before matching, exit with an error when any edit is missing, and chain the build with `&&` so it can't start on a partial edit.
+
 ## Process lessons (what to do differently from the start)
 
 1. **Verify on a device before saying "done".** The first "final output" `.aab` crashed on launch.

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen widgets, light. Matches the app's teal theme. -->
+<resources>
+    <color name="widget_bg">#F4FBF8</color>
+    <color name="widget_card">#E6EFEB</color>
+    <color name="widget_text">#171D1B</color>
+    <color name="widget_text_dim">#4A5753</color>
+    <color name="widget_primary">#006B5F</color>
+    <color name="widget_outline">#C3CECA</color>
+</resources>

@@ -8,6 +8,9 @@ class AppConfig {
 
   static const String appName = 'Habit Builder';
 
+  /// Where "Send feedback" goes. The same address as in the privacy policy.
+  static const String feedbackEmail = 'infinity44212@gmail.com';
+
   /// Hosted privacy policy (GitHub Pages / Google Sites). Shown in Settings.
   static const String privacyPolicyUrl = 'https://asmit3099.github.io/Habit-builder/privacy-policy.html';
 }

@@ -33,6 +33,12 @@ WEEKLY CHORES
 • Chore lists that reset automatically at the start of each week
 • See last week's score and celebrate a clean sweep
 
+HOME SCREEN WIDGETS
+• Today Timeline: habits, to-dos and chores in time order
+• All Habits: streaks, this week and a tick button for each habit
+• Habit Card and Habit Week: one habit, with its history or this week's days
+• Tick things off right on your home screen, without opening the app
+
 PRIVATE BY DESIGN
 • Works fully offline: no account, no internet, no ads, no tracking
 • Your data stays on your phone; export a backup file whenever you like
@@ -43,6 +49,9 @@ PRIVATE BY DESIGN
 
 **Screenshots (in order):** `store_assets/screenshots/1_today.png` … `6_stats.png` (1080×1920)
 **Icon:** `store_assets/play_icon_512.png` · **Feature graphic:** `store_assets/feature_graphic_1024x500.png`
+
+**Release notes for v1.1.0:**
+New: four home screen widgets, so you can tick habits, to-dos and chores without opening the app. Send feedback from Settings.
 
 **Release notes for v1.0.0:**
 First release: habits with streaks, to-dos, focus timer and weekly chore lists, all offline.

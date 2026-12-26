@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
 import '../models/models.dart';
+import '../logic/feedback.dart';
 import '../services/focus_timer.dart';
+import '../services/native_bridge.dart';
 import '../ui/celebration.dart';
 import '../ui/common.dart';
 import 'chores_screen.dart';
@@ -79,6 +81,27 @@ class _HomeShellState extends State<HomeShell> {
         title: 'All done for today!',
         message: 'Every habit, task and chore for today is ticked off.',
       );
+    }
+    if (m != null || justFinished) _maybeAskForReview();
+  }
+
+  /// Google Play's rating card, once the celebration is over. Play decides
+  /// whether to show it, and asks no question of our own first (Play policy).
+  Future<void> _maybeAskForReview() async {
+    final now = DateTime.now();
+    DateTime? at(String key) => DateTime.tryParse(_app.meta(key) ?? '');
+    if (!shouldAskForReview(
+      now: now,
+      firstUse: at('firstUseAt'),
+      lastAsked: at('reviewAskedAt'),
+      daysWithTicks: _app.daysWithTicks,
+    )) {
+      return;
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 3600));
+    if (!mounted || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
+    if (await NativeBridge.requestReview()) {
+      await _app.setMeta('reviewAskedAt', now.toIso8601String(), notify: false);
     }
   }
 

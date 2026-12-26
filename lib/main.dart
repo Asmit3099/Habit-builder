@@ -1,11 +1,16 @@
+import 'dart:ui' show DartPluginRegistrant;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:provider/provider.dart';
 
 import 'app.dart';
 import 'data/app_state.dart';
 import 'data/database.dart';
+import 'screens/habit_detail_screen.dart';
 import 'services/focus_timer.dart';
+import 'services/native_bridge.dart';
 import 'services/notifications.dart';
 
 Future<void> main() async {
@@ -34,7 +39,42 @@ Future<void> main() async {
   );
 
   // Reminder sync runs after the first frame so cold start stays fast.
-  WidgetsBinding.instance.addPostFrameCallback((_) => NotificationService.syncAll(state));
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    NotificationService.syncAll(state);
+    NativeBridge.attach(state, onOpenHabit: (id) => _openHabit(state, id));
+  });
+}
+
+/// Shows a habit's history after a tap on a home screen widget.
+void _openHabit(AppState state, int habitId) {
+  final navigator = appNavigatorKey.currentState;
+  if (navigator == null || !state.onboarded || state.habitById(habitId) == null) return;
+  final name = 'habit-$habitId';
+  String? top;
+  navigator.popUntil((route) {
+    top = route.settings.name;
+    return true;
+  });
+  if (top == name) return;
+  navigator.push(MaterialPageRoute(
+    settings: RouteSettings(name: name),
+    builder: (_) => HabitDetailScreen(habitId: habitId),
+  ));
+}
+
+/// Started without any screen by WidgetSyncService.kt after a tick on a home
+/// screen widget while the app is closed: brings the reminders up to date.
+@pragma('vm:entry-point')
+Future<void> syncAfterWidgetTick() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
+  try {
+    final state = AppState(await AppDatabase.open());
+    await Future.wait([state.load(), NotificationService.init()]);
+    await NotificationService.syncAll(state);
+  } finally {
+    await const MethodChannel('habit_builder/widget_sync').invokeMethod<void>('done');
+  }
 }
 
 /// Re-checks the date (weekly chore reset, Today list) when the app resumes.
@@ -63,6 +103,7 @@ class _LifecycleState extends State<_Lifecycle> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed) context.read<AppState>().onDayMaybeChanged();
+    if (s == AppLifecycleState.paused) NativeBridge.flushWidgets();
   }
 
   @override

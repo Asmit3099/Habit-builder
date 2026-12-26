@@ -108,6 +108,9 @@ class AppState extends ChangeNotifier {
     _scheduleReminderSync();
   }
 
+  /// Number of different days with at least one habit ticked.
+  int get daysWithTicks => {for (final days in habitDone.values) ...days}.length;
+
   bool get onboarded => _metaBool('onboarded', false);
   Future<void> setOnboarded() => setMeta('onboarded', '1');
 
@@ -130,8 +133,10 @@ class AppState extends ChangeNotifier {
       ..addEntries(metaRows.map((r) => MapEntry(r['key'] as String, (r['value'] ?? '') as String)));
 
     habits = (await db.query('habit', orderBy: 'sortOrder, id')).map(Habit.fromMap).toList();
+    // Query first: a reload after a widget tick must never show empty ticks.
+    final logRows = await db.query('habit_log', where: 'done = 1');
     habitDone.clear();
-    for (final r in await db.query('habit_log', where: 'done = 1')) {
+    for (final r in logRows) {
       habitDone.putIfAbsent(r['habitId'] as int, () => <String>{}).add(r['date'] as String);
     }
     tasks = (await db.query('task')).map(TaskItem.fromMap).toList();
