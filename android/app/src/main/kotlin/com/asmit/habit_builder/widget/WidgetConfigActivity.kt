@@ -12,7 +12,7 @@ import android.widget.ListView
 import android.widget.TextView
 import com.asmit.habit_builder.R
 
-/** "Choose a habit": shown when a Habit Card or Habit Week widget is added. */
+/** "Choose a habit": shown when a widget for one habit is added. */
 class WidgetConfigActivity : Activity() {
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
 
@@ -29,7 +29,10 @@ class WidgetConfigActivity : Activity() {
         }
         WidgetUpdater.inBackground(null) {
             val habits = WidgetStore.use(this) { store ->
-                store.habits().map { it to currentStreak(it, store.doneDates(it.id), store.today, store.weekStartDay) }
+                val logs = store.allLogs()
+                store.habits().map {
+                    it to currentStreak(it, logs[it.id] ?: HabitLog(), store.today, store.weekStartDay)
+                }
             }.orEmpty()
             runOnUiThread { show(habits) }
         }
@@ -46,7 +49,7 @@ class WidgetConfigActivity : Activity() {
                 row.findViewById<TextView>(R.id.name).text = habit.name
                 row.findViewById<TextView>(R.id.subtitle).text = when {
                     streak == 0 -> getString(R.string.widget_streak_start)
-                    habit.schedule == Schedule.TIMES_PER_WEEK -> getString(R.string.widget_streak_weeks, streak)
+                    habit.countsWeeks -> getString(R.string.widget_streak_weeks, streak)
                     else -> getString(R.string.widget_streak_days, streak)
                 }
                 val color = if (WidgetIcons.isNight(context)) WidgetIcons.onDark(habit.color) else WidgetIcons.onLight(habit.color)

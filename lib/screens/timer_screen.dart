@@ -58,13 +58,21 @@ class TimerScreen extends StatelessWidget {
             final dial = math.min(c.maxWidth - 48, 300.0).clamp(180.0, 300.0);
             return SingleChildScrollView(
               padding: const EdgeInsets.all(16),
+              // Full width, or a mode with nothing wide in it (the stopwatch,
+              // a running countdown) ends up at the left edge.
               child: Column(
                 children: [
+                  const SizedBox(width: double.infinity),
                   SegmentedButton<TimerMode>(
-                    segments: const [
-                      ButtonSegment(value: TimerMode.pomodoro, label: Text('Pomodoro'), icon: Icon(Icons.timelapse)),
-                      ButtonSegment(value: TimerMode.countdown, label: Text('Timer'), icon: Icon(Icons.hourglass_bottom)),
-                      ButtonSegment(value: TimerMode.stopwatch, label: Text('Stopwatch'), icon: Icon(Icons.timer_outlined)),
+                    // No icons: with them, the names break in two on narrow phones.
+                    showSelectedIcon: false,
+                    segments: [
+                      for (final (mode, name) in const [
+                        (TimerMode.pomodoro, 'Pomodoro'),
+                        (TimerMode.countdown, 'Timer'),
+                        (TimerMode.stopwatch, 'Stopwatch'),
+                      ])
+                        ButtonSegment(value: mode, label: FittedBox(fit: BoxFit.scaleDown, child: Text(name))),
                     ],
                     selected: {s.mode},
                     onSelectionChanged: locked ? null : (v) => timer.configure(mode: v.first),
@@ -359,7 +367,8 @@ class _LinkSelector extends StatelessWidget {
   Future<void> _pick(BuildContext context) async {
     final app = context.read<AppState>();
     final timer = context.read<FocusTimerController>();
-    final habits = app.activeHabits;
+    // There is nothing to focus on in a habit you are quitting.
+    final habits = app.activeHabits.where((h) => !h.isQuit).toList();
     final tasks = [...app.overdueTasks, ...app.todayOpenTasks, ...app.upcomingTasks];
     await showModalBottomSheet(
       context: context,

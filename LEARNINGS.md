@@ -55,7 +55,7 @@ Format: **Problem** → **Fix** → **Avoid next time**
 ### 8. Name clashes with plugin exports
 - **Problem:** `Priority` clashed with `flutter_local_notifications`, and `AppState` clashed with `google_mobile_ads`.
 - **Fix:** `import '../models/models.dart' show ScheduleType;` and `import 'package:google_mobile_ads/google_mobile_ads.dart' hide AppState;`.
-- **Avoid:** prefer app-specific names (`TaskPriority`, `HabitAppState`), or use `show`/`hide` from the start in files that import plugins.
+- **Avoid:** prefer app-specific names (`TaskPriority`, `HabitAppState`), or use `show`/`hide` from the start in files that import plugins. `package:intl` also exports a `TextDirection`: in a file with painters, import it with `hide TextDirection`.
 
 ### 9. Deprecated Flutter APIs (Flutter 3.47)
 - `ReorderableListView.onReorder` → `onReorderItem`. Its `newIndex` is already adjusted, so **remove** the `if (newIndex > oldIndex) newIndex -= 1;` line.
@@ -132,6 +132,32 @@ Format: **Problem** → **Fix** → **Avoid next time**
 - **Fix:** every widget starts from `newWidget()` in `WidgetUpdater.kt`, which shows the content and hides the empty message. Days that can't be ticked get their own tap action. Fixed in 1.1.1; stuck widgets repair themselves on update.
 - **Avoid:** each update must set every property any other state changes (visibility, tap, description). Test each widget from its empty state, **seen on the home screen first**, then add or choose a habit. Seeding data before adding the widget hides this bug.
 
+### 34. A widget preview picture from the small emulator is blurred
+- **Problem:** at 320×640 a widget is only about 110 px wide.
+- **Fix:** `adb shell wm size 960x1920` and `adb shell wm density 480` give the same layout at three times the resolution. Resize the widget, take the screenshot, crop it to its bounds from `uiautomator dump`, then `wm size reset` and `wm density reset`. Previews are in `res/drawable-nodpi/widget_preview_*.png` and are listed as assets in `pubspec.yaml`.
+
+### 35. A date and an amount look the same
+- **Problem:** in a row of days, "23" could be the 23rd or 23 minutes. The tests couldn't notice; a screenshot with real-looking data did.
+- **Fix/Avoid:** days without an amount show a dash for habits that show amounts. Look at every new view once with a year of mixed data.
+
+### 36. A quick tap that guesses, and answers that are hard to see (1.3.0)
+- **Problem:** plus on a measurable habit added a fixed amount without asking, the way back was only in a day sheet, and "I slipped" was a small grey cross. All tests passed; the first person to use it on a phone was lost.
+- **Fix:** plus asks "How much?", Edit and Reset stand next to it, and a quit habit has two equal buttons, Survived (shield) and Relapsed (cross), in the app and on every widget.
+- **Avoid:** when a tap could mean more than one thing, ask. Show every answer with the same weight, and put the way back next to the button that changed something.
+
+### 37. A default that was written down can't be changed later
+- **Problem:** onboarding saved `themeMode = dark` although nobody had chosen it, so changing the default to "follow the phone" doesn't reach those installs.
+- **Fix/Avoid:** save a setting only when the user chooses it.
+
+### 38. The stopwatch clock sat at the left edge
+- **Problem:** a `Column` in a `SingleChildScrollView` is only as wide as its widest child. Pomodoro and Timer had something full width below the clock, the stopwatch and a running countdown had not, so the page shrank and moved left. The layout tests only opened the default mode.
+- **Fix:** a `SizedBox(width: double.infinity)` in the column.
+- **Avoid:** test every mode of a screen, and check positions, not only that nothing overflows.
+
+### 39. Colours that carry meaning must not depend on the habit's colour
+- **Problem:** Survived used the habit's own colour and Relapsed a neutral one. On a red habit, Survived came out red.
+- **Fix:** green and red are fixed in both themes. Days without an answer are neutral on quit habits.
+
 ## Installing on phones
 
 ### 23. "App not installed as package conflicts with an existing package"
@@ -166,6 +192,28 @@ Format: **Problem** → **Fix** → **Avoid next time**
 ### 29. Quick `adb` taps ran on after the app had closed
 - **Problem:** a chain of `input tap` and `keyevent 4` on fixed positions left the app on the slow emulator, and the next taps opened a Google search on the home screen.
 - **Fix/Avoid:** before every tap, check that `dumpsys window` shows this app in `mCurrentFocus`, and find buttons by name with `uiautomator dump`, retrying while the screen loads.
+
+- **More surprises:** `uiautomator dump` lists a text field without its label, so tap it by position. The first text field ever opened on a new emulator brings up the keyboard's own stylus tip, which darkens the page and swallows what `input text` types. Check with `adb logcat -d | grep StylusEducation` before blaming the app.
+
+### 30. Widget tests failed at the end with "A Timer is still pending"
+- **Problem:** every change to a habit starts a short timer in `AppState` that updates the reminders later, so tests that tick something ended while it was still waiting.
+- **Fix/Avoid:** let the test run past it before it ends: `await tester.pump(const Duration(seconds: 6));`. The `_test` wrapper in `test/habits_ui_test.dart` does this.
+
+### 31. A speed test failed only because other tests were running
+- **Problem:** scrolling measured 100 ms per frame while five test processes ran at once, and 11 to 20 ms alone.
+- **Fix/Avoid:** measure speed alone and after a warm-up scroll, and keep the limit in the shared test wide (250 ms). It is there to catch a grid that has become many times slower, not to prove 60 frames a second.
+
+## Database changes
+
+### 32. Widgets draw before the app has upgraded the database
+- **Problem:** after an app update Android redraws the widgets at once, but the new columns only exist after the app was opened. A query that names a new column fails, and the widget goes blank.
+- **Fix:** `WidgetStore.kt` selects all columns and gives a default when one is missing (`Cursor.optional`).
+- **Avoid:** test an update with widgets already on the home screen, and look at them **before** opening the app.
+
+### 33. New installs and updated installs can end up with different tables
+- **Problem:** sqflite calls `onCreate` for a new database and never `onUpgrade`, so columns that exist only in a migration are missing on a fresh install.
+- **Fix:** `onCreate` runs the v1 statements and then every migration. `test/database_test.dart` compares a fresh database with an upgraded one.
+- **Avoid:** never add a column in only one of the two places.
 
 ## Process lessons (what to do differently from the start)
 

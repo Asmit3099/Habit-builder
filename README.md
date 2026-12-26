@@ -13,13 +13,13 @@ Fully offline Android app built with Flutter, from `PRD — Habit + Todo + Timer
 | Path | What |
 |---|---|
 | `lib/data/` | Database schema/migrations, `AppState` (all data and settings) |
-| `lib/logic/` | Streaks, heatmap statuses, weekly chore reset (pure, unit-tested) |
+| `lib/logic/` | Streaks and what counts for each kind of habit, units and amounts, weekly chore reset (pure, unit-tested) |
 | `lib/services/` | Reminders, focus timer + foreground service, backup |
 | `lib/screens/` | Three tabs (Today, Habits, Tasks with to-dos and chores), Stats, Timer, Settings, Theme, Onboarding |
 | `android/app/src/main/kotlin/.../widget/` | Home screen widgets (Kotlin). See [Home screen widgets](#home-screen-widgets) |
-| `lib/ui/` | Colour themes, floating tab bar, shared widgets (tick button, progress ring, week dots, streak chip), confetti and haptics |
+| `lib/ui/` | Colour themes, floating tab bar, shared widgets (tick button, progress ring, streak chip), habit buttons, form and grids, confetti and haptics |
 | `lib/config.dart` | App name, feedback email and **privacy policy URL: edit before release** |
-| `test/` | Tests for streaks, chore resets, timer state, feedback, theme contrast, screen layout, and Dart/Kotlin widget parity |
+| `test/` | Tests for streaks, amounts, database upgrades and backups (on a real SQLite), habit screens, chore resets, timer state, feedback, theme contrast, screen layout, and Dart/Kotlin widget parity |
 | `android/app/src/test/` | Kotlin tests for the widgets' streak and reset rules |
 | `tool/make_icons.py` | Renders Play icon, feature graphic and legacy launcher PNGs |
 | `store_assets/` | 512×512 Play icon, 1024×500 feature graphic, phone screenshots |
@@ -42,10 +42,26 @@ flutter build appbundle --release
 
 The bundle is written to `build/app/outputs/bundle/release/app-release.aab`.
 
+## Kinds of habits
+
+| Kind | A day counts when | Logging |
+|---|---|---|
+| Build | It is ticked, or done the chosen number of times | One tap, or one tap for each time |
+| Quit | It is marked "Survived" (shield) | Two buttons: Survived, or Relapsed (cross), which ends the streak; the best streak stays |
+| Measurable | The daily goal is reached; without a daily goal, any amount | Plus asks how much to add; Edit and Reset are next to it |
+
+- `habit_log.done = 1` always means "this day counts". `value` holds the amount or number of times, `state` holds `rest` or `slip` (shown as "Relapsed").
+- Survived is green and Relapsed is red whatever colour the habit has (`survivedColor` and `relapsedColor` in `lib/ui/palettes.dart`, and `widget_colors.xml` for widgets).
+- Every change goes through `AppState.setDay`. Days keep what they earned: a new goal applies from today on.
+- Weekly goals (X days a week, or an amount a week) have streaks in weeks. Rest days are passed over and never break a streak.
+- Units are in `lib/logic/units.dart`. Focus sessions add their minutes to linked habits measured in min, hr or sec.
+- A category exists only while a habit uses it.
+- To try an upgrade on a copy of a real database: `$env:UPGRADE_DB="C:\path\habit_builder.db"; flutter test test/database_test.dart`.
+
 ## Colour themes
 
 - Themes live in `lib/ui/palettes.dart`. To add one, add an `AppPalette` with a page, a card and two accents. `test/palettes_test.dart` fails if any text in it is hard to read.
-- New installs start on Green & Black in dark mode. Installs from 1.1.1 and older keep their wallpaper colours and see a one-time card on Today.
+- New installs start on Green & Black and follow the phone's light or dark mode. Installs from 1.1.1 and older keep their wallpaper colours and see a one-time card on Today.
 - The choice is saved in the `meta` table (`palette`, `pureBlack`, `themeMode`), so backups include it.
 - Habits store one of the `habitColors` values. `displayColor` adjusts it for a dark or light card; the stored value never changes.
 - Home screen widgets don't follow the chosen theme. They use the wallpaper's colours on Android 12 and newer.
@@ -56,11 +72,14 @@ The bundle is written to `build/app/outputs/bundle/release/app-release.aab`.
 |---|---|---|
 | Today Timeline | Today's habits, to-dos and chores in time order | All three |
 | All Habits | Every habit with streak and this week | Today |
-| Habit Card | One habit: streak and a heat grid of past weeks | Today |
+| Habit Card | One habit: streak (or today's amount) and a heat grid of past weeks | Today |
 | Habit Week | One habit: this week's seven days | Any of the last 7 days |
+| Habit Progress | One habit: a ring that fills up to its goal | Today |
 
-- Widgets are native Kotlin and read `habit_builder.db` directly (`WidgetStore.kt`), so they work and roll over at midnight without the app running. **When a table or column changes, update `WidgetStore.kt` too.**
-- `WidgetLogic.kt` repeats the streak, due-today and weekly-reset rules from `lib/logic/`. Change both together; `WidgetLogicTest.kt` covers the same cases as `test/logic_test.dart`.
+- The button ticks, or counts one more. A quit habit has a shield (survived) and a cross (relapsed) instead; a day in Habit Week goes from survived to relapsed to empty. For a measurable habit, plus opens a small window (`WidgetAmountActivity`) that asks how much and can change or reset the day. Rest days are set in the app.
+
+- Widgets are native Kotlin and read `habit_builder.db` directly (`WidgetStore.kt`), so they work and roll over at midnight without the app running. **When a table or column changes, update `WidgetStore.kt` too**, and let it cope with a missing column: after an app update, widgets draw before the app was opened and has upgraded the database.
+- `WidgetLogic.kt` repeats the streak, due-today, amount and weekly-reset rules from `lib/logic/`. Change both together; `WidgetLogicTest.kt` covers the same cases as `test/logic_test.dart`.
 - New habit icons go in `habitIcons` (Dart) and `WidgetIcons.kt`. `test/widget_icons_test.dart` fails if they differ.
 - After a tick, `WidgetSyncService` tells the open app to reload, or runs `syncAfterWidgetTick` (`lib/main.dart`) in the background to update reminders.
 

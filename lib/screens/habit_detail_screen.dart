@@ -3,10 +3,14 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
+import '../logic/habit_log.dart';
 import '../logic/streaks.dart';
+import '../logic/units.dart';
 import '../models/models.dart';
 import '../ui/common.dart';
+import '../ui/habit_controls.dart';
 import '../utils/dates.dart';
+import 'habit_day_sheet.dart';
 import 'habit_edit_screen.dart';
 import 'timer_screen.dart';
 
@@ -39,7 +43,8 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
       return Scaffold(appBar: AppBar(), body: const Center(child: Text('Habit deleted')));
     }
     final streak = state.streakFor(habit);
-    final done = state.doneDatesFor(habit);
+    final log = state.logFor(habit);
+    final (total, totalUnit) = _total(habit, log);
     final color = habitColor(context, habit.color);
     final now = DateTime.now();
 
@@ -124,12 +129,22 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                   value: '${streak.best}',
                   unit: streak.inWeeks ? 'weeks' : 'days'),
               const SizedBox(width: 8),
-              _StatCard(label: 'Total', value: '${done.length}', unit: 'times'),
+              _StatCard(label: 'Total', value: total, unit: totalUnit),
             ],
           ),
           const SizedBox(height: 12),
-          _Encouragement(current: streak.current, best: streak.best, weeks: streak.inWeeks, color: color),
+          _Encouragement(
+            current: streak.current,
+            best: streak.best,
+            weeks: streak.inWeeks,
+            quit: habit.isQuit,
+            color: color,
+          ),
           if (!habit.archived) ...[
+            const SizedBox(height: 12),
+            _TodayCard(habit: habit),
+          ],
+          if (!habit.archived && !habit.isQuit) ...[
             const SizedBox(height: 12),
             OutlinedButton.icon(
               icon: const Icon(Icons.timer_outlined),
@@ -141,22 +156,19 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
           const SectionHeader('Last 7 days'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text('Tap a day to tick or untick it.',
+            child: Text(
+                habit.isMeasure
+                    ? 'Tap a day to change its amount.'
+                    : habit.isQuit
+                        ? 'Tap a day to mark it survived or relapsed.'
+                        : 'Tap a day to tick or untick it. Hold it for a rest day.',
                 style: Theme.of(context).textTheme.bodySmall),
           ),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              for (var i = 6; i >= 0; i--)
-                Expanded(
-                  child: _BackfillDay(
-                    day: addDays(dateOnly(now), -i),
-                    done: done.contains(dateKey(addDays(now, -i))),
-                    color: color,
-                    onTap: () => state.toggleHabit(habit, addDays(now, -i)),
-                  ),
-                ),
-            ],
+          DayRow(
+            habit: habit,
+            first: addDays(dateOnly(now), -6),
+            onOpen: (d) => showHabitDay(context, habit, d),
           ),
           const SectionHeader('History'),
           Row(
@@ -184,16 +196,28 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
           ),
           HabitHeatmap(
             habit: habit,
-            doneDates: done,
+            log: log,
             month: _month,
             weekStartDay: state.weekStartDay,
           ),
           const SizedBox(height: 12),
-          const _HeatmapLegend(),
+          _HeatmapLegend(habit: habit),
         ],
       ),
     );
   }
+}
+
+/// Everything so far: an amount, a number of times, or days.
+(String, String) _total(Habit h, HabitLog log) {
+  if (h.isMeasure) {
+    return h.unit == moneyUnit
+        ? ('$currencySign${compactAmount(log.total)}', 'in total')
+        : (compactAmount(log.total), unitLabel(h.unit));
+  }
+  if (h.isQuit) return ('${log.done.length}', 'days');
+  final times = {...log.done, ...log.amounts.keys}.fold(0, (n, key) => n + timesOn(h, log, key));
+  return ('$times', 'times');
 }
 
 class _StatCard extends StatelessWidget {
@@ -220,7 +244,9 @@ class _StatCard extends StatelessWidget {
             excludeSemantics: true,
             child: Column(
               children: [
-                Text(value, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+                FittedBox(
+                  child: Text(value, style: t.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+                ),
                 Text(unit, style: t.textTheme.labelSmall),
                 const SizedBox(height: 4),
                 Text(label, style: t.textTheme.labelMedium, textAlign: TextAlign.center),
@@ -233,83 +259,124 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-class _BackfillDay extends StatelessWidget {
-  const _BackfillDay({
-    required this.day,
-    required this.done,
-    required this.color,
-    required this.onTap,
-  });
+/// Today's answer for this habit, and the less common ones next to it.
+class _TodayCard extends StatelessWidget {
+  const _TodayCard({required this.habit});
 
-  final DateTime day;
-  final bool done;
-  final Color color;
-  final VoidCallback onTap;
+  final Habit habit;
 
   @override
   Widget build(BuildContext context) {
-    final label = DateFormat('EEEE d MMMM').format(day);
-    return Semantics(
-      button: true,
-      checked: done,
-      label: '$label, ${done ? 'done' : 'not done'}',
-      excludeSemantics: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(2),
-          child: Column(
-            children: [
-              Text(weekdayLetter[day.weekday - 1], style: Theme.of(context).textTheme.labelSmall),
-              const SizedBox(height: 4),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 40),
-                child: AspectRatio(
-                  aspectRatio: 1,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: done ? color : null,
-                      border: Border.all(color: color, width: 2),
-                    ),
-                    padding: const EdgeInsets.all(4),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: done
-                          ? Icon(Icons.check, color: onHabitColor(color), size: 20)
-                          : Text('${day.day}'),
-                    ),
+    final state = context.watch<AppState>();
+    final t = Theme.of(context);
+    final h = habit;
+    final now = dateOnly(DateTime.now());
+    final e = state.entryOn(h, now);
+    final color = habitColor(context, h.color);
+    final progress = goalProgress(state, h, now);
+    final week = h.isMeasure && !h.hasWeeklyAmount ? state.weekAmountFor(h, now) : 0.0;
+    void open() => showHabitDay(context, h, now);
+    return AnimatedContainer(
+      duration: motion(context, 250),
+      padding: const EdgeInsets.fromLTRB(6, 8, 14, 10),
+      decoration: habitDayCard(context, h, e),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                if (h.isQuit)
+                  const SizedBox(width: 10)
+                else ...[
+                  HabitButton(habit: h, day: now, onLongPress: open),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Today', style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                      Text(dayText(state, h, now) ?? (e.done ? 'Done' : 'Not done yet'),
+                          style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                      if (week > 0)
+                        Text('${formatAmount(week, h.unit)} this week',
+                            style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                    ],
                   ),
                 ),
+              ],
+            ),
+            if (progress != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 0, 4),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(3),
+                  color: color,
+                ),
               ),
-            ],
-          ),
+            Padding(
+              padding: const EdgeInsets.only(left: 10, top: 6),
+              child: h.isQuit
+                  ? QuitButtons(habit: h, day: now)
+                  : Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (h.isMeasure)
+                          FilledButton.icon(
+                            icon: const Icon(Icons.add_rounded),
+                            label: const Text('Add amount'),
+                            onPressed: () => showAddAmount(context, h, now),
+                          ),
+                        if ((e.amount ?? 0) > 0) ...[
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.edit_outlined),
+                            // The pencil at the top edits the habit itself.
+                            label: Text(h.isMeasure ? 'Edit amount' : 'Edit count'),
+                            onPressed: open,
+                          ),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.restart_alt),
+                            label: const Text('Reset'),
+                            onPressed: () => resetDay(context, h, now),
+                          ),
+                        ],
+                        OutlinedButton(
+                          onPressed: () => state.setMark(h, now, e.mark == DayMark.rest ? null : DayMark.rest),
+                          child: Text(e.mark == DayMark.rest ? 'Not a rest day' : 'Rest day'),
+                        ),
+                      ],
+                    ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Month view. Done / missed / not scheduled differ by colour AND symbol.
+/// Month view. Every state has its own colour AND symbol; amounts show
+/// their number.
 class HabitHeatmap extends StatelessWidget {
   const HabitHeatmap({
     super.key,
     required this.habit,
-    required this.doneDates,
+    required this.log,
     required this.month,
     required this.weekStartDay,
   });
 
   final Habit habit;
-  final Set<String> doneDates;
+  final HabitLog log;
   final DateTime month;
   final int weekStartDay;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = habitColor(context, habit.color);
     final first = DateTime(month.year, month.month, 1);
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
     final lead = (first.weekday - weekStartDay + 7) % 7;
@@ -325,32 +392,30 @@ class HabitHeatmap extends StatelessWidget {
     ];
     for (var d = 1; d <= daysInMonth; d++) {
       final day = DateTime(month.year, month.month, d);
-      final status = dayStatus(habit, doneDates, day, today, weekStartDay);
-      final (Color? bg, Color fg, IconData? icon, String word) = switch (status) {
-        DayStatus.done => (color, onHabitColor(color), Icons.check, 'done'),
-        DayStatus.missed => (scheme.errorContainer, scheme.onErrorContainer, Icons.close, 'missed'),
-        DayStatus.notScheduled => (null, scheme.onSurfaceVariant, null, 'not scheduled'),
-        DayStatus.pending => (null, scheme.onSurface, null, 'today, not done yet'),
-        DayStatus.future => (null, scheme.outline, null, 'upcoming'),
-      };
+      final status = dayStatus(habit, log, day, today, weekStartDay);
+      final amount = log.amounts[dateKey(day)] ?? 0;
+      final (bg, fg, icon) = _look(context, habit, status);
+      final showAmount = amount > 0 && (habit.isMeasure || status == DayStatus.partly);
+      final outlined = status == DayStatus.pending || (status == DayStatus.partly && dateOnly(today) == day);
       cells.add(Semantics(
-        label: '${DateFormat('d MMMM').format(day)}: $word',
+        label: '${DateFormat('d MMMM').format(day)}: ${statusWord(habit, status)}'
+            '${habit.isMeasure && amount > 0 ? ', ${formatAmount(amount, habit.unit)}' : ''}',
         excludeSemantics: true,
         child: Container(
           margin: const EdgeInsets.all(3),
+          padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(8),
-            border: status == DayStatus.pending ? Border.all(color: color, width: 2) : null,
+            border: outlined ? Border.all(color: openColor(context, habit), width: 2) : null,
           ),
-          child: Center(
-            child: icon != null
-                ? Icon(icon, size: 16, color: fg)
-                : Text('$d',
-                    style: TextStyle(
-                      color: fg,
-                      decoration: status == DayStatus.notScheduled ? TextDecoration.none : null,
-                    )),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: showAmount
+                ? Text(compactAmount(amount), style: TextStyle(color: fg, fontWeight: FontWeight.w700))
+                : icon != null
+                    ? Icon(icon, size: icon == Icons.fiber_manual_record ? 10 : 16, color: fg)
+                    : Text('$d', style: TextStyle(color: fg)),
           ),
         ),
       ));
@@ -364,33 +429,69 @@ class HabitHeatmap extends StatelessWidget {
   }
 }
 
+/// Background, mark and icon of a day.
+(Color?, Color, IconData?) _look(BuildContext context, Habit habit, DayStatus status) {
+  final scheme = Theme.of(context).colorScheme;
+  final color = habitColor(context, habit.color);
+  return switch (status) {
+    DayStatus.done => (doneColor(context, habit), onHabitColor(doneColor(context, habit)), habit.isQuit ? survivedIcon : Icons.check),
+    DayStatus.partly => (color.withValues(alpha: 0.26), scheme.onSurface, null),
+    DayStatus.missed when habit.isQuit => (scheme.surfaceContainerHighest, scheme.onSurfaceVariant, null),
+    DayStatus.missed => (scheme.errorContainer, scheme.onErrorContainer, Icons.close),
+    DayStatus.rest => (color.withValues(alpha: 0.1), color, Icons.fiber_manual_record),
+    DayStatus.slip => (relapsedRed(context), onHabitColor(relapsedRed(context)), relapsedIcon),
+    DayStatus.notScheduled => (null, scheme.onSurfaceVariant, null),
+    DayStatus.pending => (null, scheme.onSurface, null),
+    DayStatus.future => (null, scheme.outline, null),
+  };
+}
+
 class _HeatmapLegend extends StatelessWidget {
-  const _HeatmapLegend();
+  const _HeatmapLegend({required this.habit});
+
+  final Habit habit;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    Widget item(Widget swatch, String label) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [swatch, const SizedBox(width: 6), Text(label)],
-        );
-    Widget box(Color? c, IconData? i, Color fg) => Container(
-          width: 20,
-          height: 20,
-          decoration: BoxDecoration(
-            color: c,
-            borderRadius: BorderRadius.circular(5),
-            border: c == null ? Border.all(color: scheme.outlineVariant) : null,
+    Widget item(DayStatus status, String label) {
+      final (bg, fg, icon) = _look(context, habit, status);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 20,
+            height: 20,
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(5),
+              border: bg == null ? Border.all(color: scheme.outlineVariant) : null,
+            ),
+            child: icon == null ? null : Icon(icon, size: icon == Icons.fiber_manual_record ? 8 : 14, color: fg),
           ),
-          child: i != null ? Icon(i, size: 14, color: fg) : null,
-        );
+          const SizedBox(width: 6),
+          Text(label),
+        ],
+      );
+    }
+
     return Wrap(
       spacing: 16,
       runSpacing: 8,
       children: [
-        item(box(scheme.primary, Icons.check, scheme.onPrimary), 'Done'),
-        item(box(scheme.errorContainer, Icons.close, scheme.onErrorContainer), 'Missed'),
-        item(box(null, null, scheme.onSurface), 'Not scheduled'),
+        if (habit.isQuit) ...[
+          item(DayStatus.done, 'Survived'),
+          item(DayStatus.slip, 'Relapsed'),
+          item(DayStatus.missed, 'Not marked'),
+        ] else ...[
+          item(DayStatus.done, habit.isMeasure && habit.target != null && !habit.hasWeeklyAmount ? 'Goal reached' : 'Done'),
+          if (habit.isCounted || (habit.isMeasure && habit.target != null && !habit.hasWeeklyAmount))
+            item(DayStatus.partly, 'Partly'),
+          item(DayStatus.missed, 'Missed'),
+          item(DayStatus.rest, 'Rest day'),
+          if (habit.countsWeeks || habit.scheduleType == ScheduleType.weekdays)
+            item(DayStatus.notScheduled, 'Not scheduled'),
+        ],
       ],
     );
   }
@@ -398,11 +499,18 @@ class _HeatmapLegend extends StatelessWidget {
 
 /// Positive streak copy: lead with what was achieved, never "you lost".
 class _Encouragement extends StatelessWidget {
-  const _Encouragement({required this.current, required this.best, required this.weeks, required this.color});
+  const _Encouragement({
+    required this.current,
+    required this.best,
+    required this.weeks,
+    required this.quit,
+    required this.color,
+  });
 
   final int current;
   final int best;
   final bool weeks;
+  final bool quit;
   final Color color;
 
   @override
@@ -412,10 +520,14 @@ class _Encouragement extends StatelessWidget {
     final String text;
     final IconData icon;
     if (current == 0 && best == 0) {
-      text = 'Every streak starts with one tick. Today is a great day to begin.';
+      text = quit
+          ? 'Mark the first day you survive, and your streak begins.'
+          : 'Every streak starts with one tick. Today is a great day to begin.';
       icon = Icons.rocket_launch_outlined;
     } else if (current == 0) {
-      text = 'You once showed up $best ${plural(best)} in a row. One tick starts your next run.';
+      text = quit
+          ? 'You once survived $best ${plural(best)} in a row. One marked day starts your next run.'
+          : 'You once showed up $best ${plural(best)} in a row. One tick starts your next run.';
       icon = Icons.replay_rounded;
     } else if (current >= best) {
       text = 'Personal best! $current ${plural(current)} in a row and counting.';

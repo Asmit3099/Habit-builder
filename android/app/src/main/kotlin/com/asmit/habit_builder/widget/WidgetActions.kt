@@ -25,6 +25,7 @@ object WidgetActions {
     const val EXTRA_TYPE = "type"
     const val EXTRA_ID = "id"
     const val EXTRA_DONE = "done"
+    const val EXTRA_TAP = "tap"
     const val EXTRA_DAY = "day"
     const val EXTRA_HABIT_ID = "habitId"
 
@@ -35,20 +36,27 @@ object WidgetActions {
         Intent(context, WidgetActionReceiver::class.java).setAction(action)
             .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
 
-    /**
-     * The tick carries the state to set, not "toggle", so a quick double tap
-     * can't undo itself. No [day] means today at the moment of the tap.
-     */
-    fun tickExtras(type: String, id: Int, done: Boolean, day: LocalDate? = null): Intent =
+    /** For a to-do or a chore. Carries the state to set, see [Tap]. */
+    fun tickExtras(type: String, id: Int, done: Boolean): Intent =
         Intent().putExtra(EXTRA_TYPE, type).putExtra(EXTRA_ID, id).putExtra(EXTRA_DONE, done)
+
+    /** No [day] means today at the moment of the tap. */
+    fun tapExtras(habitId: Int, tap: Tap, day: LocalDate? = null): Intent =
+        Intent().putExtra(EXTRA_TYPE, HABIT).putExtra(EXTRA_ID, habitId).putExtra(EXTRA_TAP, tap.name)
             .apply { if (day != null) putExtra(EXTRA_DAY, "$day") }
 
-    fun tick(context: Context, type: String, id: Int, done: Boolean, day: LocalDate? = null): PendingIntent {
-        val intent = receiver(context, TICK)
-            .setData(Uri.parse("habitwidget://$type/$id/${day ?: "today"}"))
-            .putExtras(tickExtras(type, id, done, day))
-        return PendingIntent.getBroadcast(context, 0, intent, IMMUTABLE)
+    fun tap(context: Context, habitId: Int, tap: Tap, day: LocalDate? = null): PendingIntent {
+        // Survived and relapsed are two buttons for one day, so the tap is in here too.
+        val data = Uri.parse("habitwidget://$HABIT/$habitId/${day ?: "today"}/$tap")
+        val extras = tapExtras(habitId, tap, day)
+        if (tap == Tap.ASK) return PendingIntent.getActivity(context, 0, askIntent(context, extras).setData(data), IMMUTABLE)
+        return PendingIntent.getBroadcast(context, 0, receiver(context, TICK).setData(data).putExtras(extras), IMMUTABLE)
     }
+
+    /** "How much?" for the habit and day in [extras]. */
+    fun askIntent(context: Context, extras: Intent): Intent =
+        Intent(context, WidgetAmountActivity::class.java).putExtras(extras)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
 
     /** Shared by all rows of a list; each row fills in its own extras. */
     fun listTemplate(context: Context): PendingIntent =
@@ -89,7 +97,7 @@ object WidgetActions {
 class WidgetActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            WidgetActions.TICK -> if (intent.hasExtra(WidgetActions.EXTRA_DONE)) tick(context, intent) else open(context, intent)
+            WidgetActions.TICK -> if (intent.hasExtra(WidgetActions.EXTRA_TYPE)) tick(context, intent) else open(context, intent)
             WidgetActions.PINNED -> {
                 val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
                 val habitId = intent.getIntExtra(WidgetActions.EXTRA_HABIT_ID, -1)
@@ -108,10 +116,13 @@ class WidgetActionReceiver : BroadcastReceiver() {
         val id = intent.getIntExtra(WidgetActions.EXTRA_ID, -1)
         val done = intent.getBooleanExtra(WidgetActions.EXTRA_DONE, false)
         val day = intent.getStringExtra(WidgetActions.EXTRA_DAY)?.let(LocalDate::parse)
+        // Buttons drawn by version 1.2 and older only say done or not.
+        val tap = intent.getStringExtra(WidgetActions.EXTRA_TAP)?.let(Tap::valueOf) ?: if (done) Tap.DONE else Tap.CLEAR
+        if (tap == Tap.ASK) return start(context, WidgetActions.askIntent(context, intent))
         WidgetUpdater.inBackground(goAsync()) {
             WidgetStore.use(context) { store ->
                 when (intent.getStringExtra(WidgetActions.EXTRA_TYPE)) {
-                    WidgetActions.HABIT -> store.setHabitDone(id, day ?: store.today, done)
+                    WidgetActions.HABIT -> store.tapHabit(id, day ?: store.today, tap)
                     WidgetActions.TASK -> store.setTaskDone(id, done)
                     WidgetActions.CHORE -> store.setChoreDone(id, done)
                 }
@@ -124,10 +135,14 @@ class WidgetActionReceiver : BroadcastReceiver() {
     /** A tap on a list row (not its tick button) opens the app. */
     private fun open(context: Context, intent: Intent) {
         val habitId = intent.getIntExtra(WidgetActions.EXTRA_HABIT_ID, -1).takeIf { it >= 0 }
+        start(context, WidgetActions.openAppIntent(context, habitId))
+    }
+
+    private fun start(context: Context, intent: Intent) {
         try {
-            context.startActivity(WidgetActions.openAppIntent(context, habitId))
+            context.startActivity(intent)
         } catch (e: RuntimeException) {
-            Log.w("HabitWidgets", "Could not open the app from a list row", e)
+            Log.w("HabitWidgets", "Could not open a screen from a list row", e)
         }
     }
 }

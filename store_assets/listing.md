@@ -15,10 +15,13 @@ TODAY AT A GLANCE
 • A little celebration when you finish the day
 
 HABITS THAT STICK
-• Tick a habit with one tap and feel it (satisfying animation + gentle haptics)
-• Daily, specific weekdays, or X times a week
-• Streaks that never break on your days off, plus milestones at 3, 7, 21, 30, 100 days and more
-• Last-7-days dots, a monthly history calendar and your personal best
+• Build a habit, quit one, or measure it in minutes, pages, km, glasses or your own unit
+• One tap ticks a habit (satisfying animation + gentle haptics)
+• Quitting something? Mark each day as survived or relapsed; your best streak always stays
+• Daily, several times a day, specific weekdays, X days a week, or an amount per day or week
+• Streaks that never break on your days off or rest days, plus milestones at 3, 7, 21, 30, 100 days and more
+• Three views: this week, a grid of every day, and a table of amounts with weekly totals
+• Categories to keep work, health and evenings apart
 
 TO-DOS
 • Today, Upcoming and Done lists
@@ -27,7 +30,7 @@ TO-DOS
 FOCUS TIMER
 • Pomodoro, countdown timer or stopwatch
 • Keeps running in the background with Pause/Stop in the notification
-• Link a session to a habit or task and track your focus minutes
+• Link a session to a habit or task: habits measured in time get the minutes added
 
 WEEKLY CHORES
 • Chore lists that reset automatically at the start of each week
@@ -37,7 +40,8 @@ HOME SCREEN WIDGETS
 • Today Timeline: habits, to-dos and chores in time order
 • All Habits: streaks, this week and a tick button for each habit
 • Habit Card and Habit Week: one habit, with its history or this week's days
-• Tick things off right on your home screen, without opening the app
+• Habit Progress: a ring that fills up to your goal
+• Tick things off and add amounts right on your home screen, without opening the app
 
 PRIVATE BY DESIGN
 • Works fully offline: no account, no internet, no ads, no tracking
@@ -53,6 +57,15 @@ MAKE IT YOURS
 
 **Screenshots (in order):** `store_assets/screenshots/1_today.png` … `6_stats.png` (1080×1920)
 **Icon:** `store_assets/play_icon_512.png` · **Feature graphic:** `store_assets/feature_graphic_1024x500.png`
+
+**Release notes for v1.3.2:**
+Survived is now green and Relapsed is red, everywhere in the app and on every widget. Fixed: the stopwatch clock is back in the middle.
+
+**Release notes for v1.3.1:**
+Quit habits now have two clear buttons, Survived and Relapsed, in the app and on every widget. Plus on a measurable habit asks how much to add, and Edit and Reset are right next to it. The app follows your phone's light or dark mode from the start.
+
+**Release notes for v1.3.0:**
+Three kinds of habits: build, quit, or measure minutes, pages, km and more, with goals per day or week. Do a habit several times a day, take rest days, and sort habits into categories. The Habits tab has three views: this week, a grid of every day, and your amounts with weekly totals. Focus minutes are added to linked habits. New home screen widget: Habit Progress.
 
 **Release notes for v1.2.0:**
 A new look: Green & Black and seven more colour themes, a floating tab bar and 7 new habit colours. To-dos and weekly chores now share the Tasks tab, and Stats is at the top of every tab. Change your theme in Settings > Theme.

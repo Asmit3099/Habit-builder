@@ -1,155 +1,167 @@
+import 'dart:math' as math;
+
 import '../models/models.dart';
 import '../utils/dates.dart';
+import 'habit_log.dart';
+import 'units.dart';
+
+/// Rules for what counts, for every kind of habit.
+///
+/// `WidgetLogic.kt` repeats them for the home screen widgets. Change both
+/// sides together: `test/logic_test.dart` and `WidgetLogicTest.kt` cover the
+/// same cases.
 
 class StreakResult {
   const StreakResult(this.current, this.best, {this.inWeeks = false});
   final int current;
   final int best;
 
-  /// True for "X times per week" habits, whose streaks count whole weeks.
+  /// True for weekly goals, whose streaks count whole weeks.
   final bool inWeeks;
 
   String get unit => inWeeks ? 'wk' : 'd';
 }
 
-/// Streaks for a habit. Days the habit isn't scheduled never break a streak,
-/// and today only counts once it is done (an open today never breaks it).
+/// Whether [amount] is enough for the day to count.
+bool amountCounts(Habit habit, double amount) {
+  if (habit.isMeasure) {
+    if (habit.target == null || habit.hasWeeklyAmount) return amount > 0;
+    return amount >= habit.target! - 1e-6;
+  }
+  return amount >= habit.timesPerDay;
+}
+
+/// How many times a habit was done on a day. A plain tick is all of them.
+int timesOn(Habit habit, HabitLog log, String key) =>
+    log.amounts[key]?.round() ?? (log.done.contains(key) ? habit.timesPerDay : 0);
+
+/// Streaks for a habit. Days it isn't scheduled and rest days never break a
+/// streak, and today only counts once it is done (an open today never breaks
+/// it). A slip ends the streak at once.
 StreakResult computeStreak(
   Habit habit,
-  Set<String> doneDates, {
+  HabitLog log, {
   required DateTime today,
   required int weekStartDay,
 }) {
   final t = dateOnly(today);
-  var start = parseDateKey(habit.createdAt);
-  for (final k in doneDates) {
-    final d = parseDateKey(k);
-    if (d.isBefore(start)) start = d;
-  }
+  final first = log.firstDay;
+  final startKey = first != null && first.compareTo(habit.createdAt) < 0 ? first : habit.createdAt;
+  var start = parseDateKey(startKey);
   if (start.isAfter(t)) start = t;
 
-  if (habit.scheduleType == ScheduleType.timesPerWeek) {
-    return _weeklyStreak(habit, doneDates, t, start, weekStartDay);
+  if (habit.countsWeeks) return _weeklyStreak(habit, log, t, start, weekStartDay);
+
+  // True counts, false breaks, null is passed over.
+  bool? counts(DateTime d) {
+    if (!habit.isScheduledOn(d)) return null;
+    final key = dateKey(d);
+    if (log.done.contains(key)) return true;
+    if (log.slips.contains(key)) return false;
+    return d == t || log.rest.contains(key) ? null : false;
   }
 
   // Best streak: walk forward.
   var best = 0;
   var run = 0;
   for (var d = start; !d.isAfter(t); d = addDays(d, 1)) {
-    if (!habit.isScheduledOn(d)) continue;
-    if (doneDates.contains(dateKey(d))) {
-      run++;
-      if (run > best) best = run;
-    } else if (d != t) {
-      run = 0;
-    }
+    final c = counts(d);
+    if (c == null) continue;
+    run = c ? run + 1 : 0;
+    best = math.max(best, run);
   }
-
-  // Current streak: walk backward from today.
-  var current = 0;
-  for (var d = t; !d.isBefore(start); d = addDays(d, -1)) {
-    if (!habit.isScheduledOn(d)) continue;
-    if (doneDates.contains(dateKey(d))) {
-      current++;
-    } else if (d == t) {
-      continue;
-    } else {
-      break;
-    }
-  }
-  return StreakResult(current, best);
+  // The run that reaches today is the current streak.
+  return StreakResult(run, best);
 }
 
 StreakResult _weeklyStreak(
   Habit habit,
-  Set<String> doneDates,
+  HabitLog log,
   DateTime today,
   DateTime start,
   int weekStartDay,
 ) {
-  final target = habit.timesPerWeek.clamp(1, 7);
   final thisWeek = weekStartOf(today, weekStartDay);
-  final firstWeek = weekStartOf(start, weekStartDay);
-
-  int countIn(DateTime weekStart) {
-    var c = 0;
-    for (var i = 0; i < 7; i++) {
-      if (doneDates.contains(dateKey(addDays(weekStart, i)))) c++;
-    }
-    return c;
-  }
-
   var best = 0;
   var run = 0;
-  for (var w = firstWeek; !w.isAfter(thisWeek); w = addDays(w, 7)) {
-    if (countIn(w) >= target) {
-      run++;
-      if (run > best) best = run;
-    } else if (w != thisWeek) {
-      run = 0;
-    }
+  for (var w = weekStartOf(start, weekStartDay); !w.isAfter(thisWeek); w = addDays(w, 7)) {
+    final met = weekGoalMet(habit, log, w, weekStartDay);
+    if (met == null || (!met && w == thisWeek)) continue;
+    run = met ? run + 1 : 0;
+    best = math.max(best, run);
   }
+  return StreakResult(run, best, inWeeks: true);
+}
 
-  var current = 0;
-  for (var w = thisWeek; !w.isBefore(firstWeek); w = addDays(w, -7)) {
-    if (countIn(w) >= target) {
-      current++;
-    } else if (w == thisWeek) {
-      continue;
-    } else {
-      break;
-    }
-  }
-  return StreakResult(current, best, inWeeks: true);
+List<String> _weekKeys(DateTime day, int weekStartDay) {
+  final start = weekStartOf(day, weekStartDay);
+  return [for (var i = 0; i < 7; i++) dateKey(addDays(start, i))];
+}
+
+/// Whether the week containing [day] reached a weekly goal. Null when rest
+/// days left no day to reach it.
+bool? weekGoalMet(Habit habit, HabitLog log, DateTime day, int weekStartDay) {
+  final keys = _weekKeys(day, weekStartDay);
+  final open = keys.where((k) => !log.rest.contains(k)).length;
+  if (open == 0) return null;
+  if (habit.hasWeeklyAmount) return weekAmount(log, day, weekStartDay) >= habit.target! - 1e-6;
+  // Five rest days leave two: then two times are enough.
+  final need = math.min(habit.timesPerWeek.clamp(1, 7), open);
+  return keys.where(log.done.contains).length >= need;
 }
 
 /// Number of done ticks in the week containing [day].
-int doneInWeek(Set<String> doneDates, DateTime day, int weekStartDay) {
-  final ws = weekStartOf(day, weekStartDay);
-  var c = 0;
-  for (var i = 0; i < 7; i++) {
-    if (doneDates.contains(dateKey(addDays(ws, i)))) c++;
-  }
-  return c;
-}
+int doneInWeek(HabitLog log, DateTime day, int weekStartDay) =>
+    _weekKeys(day, weekStartDay).where(log.done.contains).length;
+
+/// Everything logged in the week containing [day].
+double weekAmount(HabitLog log, DateTime day, int weekStartDay) =>
+    roundAmount(_weekKeys(day, weekStartDay).fold(0, (sum, k) => sum + (log.amounts[k] ?? 0)));
 
 /// Whether a habit belongs on today's list.
-bool isDueToday(Habit habit, Set<String> doneDates, DateTime today, int weekStartDay) {
+bool isDueToday(Habit habit, HabitLog log, DateTime today, int weekStartDay) {
   if (habit.archived) return false;
   if (parseDateKey(habit.createdAt).isAfter(dateOnly(today))) return false;
-  switch (habit.scheduleType) {
-    case ScheduleType.daily:
-      return true;
-    case ScheduleType.weekdays:
-      return hasWeekday(habit.weekdays, today.weekday);
-    case ScheduleType.timesPerWeek:
-      if (doneDates.contains(dateKey(today))) return true;
-      return doneInWeek(doneDates, today, weekStartDay) < habit.timesPerWeek;
+  if (habit.countsWeeks) {
+    return log.has(dateKey(today)) || weekGoalMet(habit, log, today, weekStartDay) == false;
   }
+  return habit.isScheduledOn(today);
 }
 
-enum DayStatus { done, missed, notScheduled, future, pending }
+enum DayStatus {
+  done,
 
-/// Status of one day for the heatmap.
+  /// Something was logged, but less than the goal.
+  partly,
+  missed,
+  rest,
+  slip,
+  notScheduled,
+  future,
+  pending,
+}
+
+/// Status of one day for grids and day circles.
 DayStatus dayStatus(
   Habit habit,
-  Set<String> doneDates,
+  HabitLog log,
   DateTime day,
   DateTime today,
   int weekStartDay,
 ) {
   final d = dateOnly(day);
   final t = dateOnly(today);
-  if (doneDates.contains(dateKey(d))) return DayStatus.done;
+  final key = dateKey(d);
+  if (log.done.contains(key)) return DayStatus.done;
+  if (log.slips.contains(key)) return DayStatus.slip;
+  if (log.rest.contains(key)) return DayStatus.rest;
   if (d.isAfter(t)) return DayStatus.future;
-  if (d.isBefore(parseDateKey(habit.createdAt))) return DayStatus.notScheduled;
-  if (habit.scheduleType == ScheduleType.timesPerWeek) {
-    final ws = weekStartOf(d, weekStartDay);
-    final weekOver = addDays(ws, 7).isBefore(t) || addDays(ws, 7) == t;
+  if ((log.amounts[key] ?? 0) > 0) return DayStatus.partly;
+  if (key.compareTo(habit.createdAt) < 0) return DayStatus.notScheduled;
+  if (habit.countsWeeks) {
+    final weekOver = !addDays(weekStartOf(d, weekStartDay), 7).isAfter(t);
     if (!weekOver) return d == t ? DayStatus.pending : DayStatus.notScheduled;
-    return doneInWeek(doneDates, d, weekStartDay) >= habit.timesPerWeek
-        ? DayStatus.notScheduled
-        : DayStatus.missed;
+    return weekGoalMet(habit, log, d, weekStartDay) == false ? DayStatus.missed : DayStatus.notScheduled;
   }
   if (!habit.isScheduledOn(d)) return DayStatus.notScheduled;
   if (d == t) return DayStatus.pending;
@@ -157,9 +169,10 @@ DayStatus dayStatus(
 }
 
 /// Completion of a habit over [from]..[to] (inclusive), as (done, expected).
-(int, int) habitCompletion(
+/// Rest days are not expected. A weekly amount is measured against its goal.
+(double, double) habitCompletion(
   Habit habit,
-  Set<String> doneDates,
+  HabitLog log,
   DateTime from,
   DateTime to,
 ) {
@@ -169,21 +182,29 @@ DayStatus dayStatus(
   final end = dateOnly(to);
   if (start.isAfter(end)) return (0, 0);
 
-  if (habit.scheduleType == ScheduleType.timesPerWeek) {
-    final days = end.difference(start).inDays + 1;
-    final expected = (habit.timesPerWeek * days / 7).ceil();
-    var done = 0;
-    for (var d = start; !d.isAfter(end); d = addDays(d, 1)) {
-      if (doneDates.contains(dateKey(d))) done++;
-    }
-    return (done > expected ? expected : done, expected);
-  }
+  var days = 0;
+  var scheduled = 0;
   var done = 0;
-  var expected = 0;
+  var amount = 0.0;
   for (var d = start; !d.isAfter(end); d = addDays(d, 1)) {
+    final key = dateKey(d);
+    amount += log.amounts[key] ?? 0;
+    final isDone = log.done.contains(key);
+    if (log.rest.contains(key) && !isDone) continue;
+    days++;
     if (!habit.isScheduledOn(d)) continue;
-    expected++;
-    if (doneDates.contains(dateKey(d))) done++;
+    scheduled++;
+    if (isDone) done++;
   }
-  return (done, expected);
+  if (days == 0) return (0, 0);
+  if (habit.hasWeeklyAmount) {
+    // In days, so one habit doesn't outweigh the others.
+    final part = amount / (habit.target! * days / 7);
+    return (math.min(part, 1.0) * days, days.toDouble());
+  }
+  if (habit.scheduleType == ScheduleType.timesPerWeek) {
+    final expected = (habit.timesPerWeek * days / 7).ceil();
+    return (math.min(done, expected).toDouble(), expected.toDouble());
+  }
+  return (done.toDouble(), scheduled.toDouble());
 }

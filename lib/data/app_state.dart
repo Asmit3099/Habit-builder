@@ -4,12 +4,27 @@ import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../logic/chore_reset.dart';
+import '../logic/habit_log.dart';
 import '../logic/streaks.dart';
+import '../logic/units.dart';
 import '../ui/celebration.dart' show Haptics;
 import '../ui/palettes.dart' show defaultPaletteId, wallpaperPaletteId;
 import '../models/models.dart';
 import '../utils/dates.dart';
 import 'database.dart';
+
+/// The three views of the Habits tab.
+enum HabitsView {
+  weekly,
+  tick,
+  measure;
+
+  bool shows(Habit h) => switch (this) {
+        weekly => true,
+        tick => !h.isMeasure,
+        measure => h.isMeasure,
+      };
+}
 
 /// Holds all app data in memory (for instant ticks) and writes through to
 /// SQLite. Screens read from here via Provider.
@@ -23,7 +38,8 @@ class AppState extends ChangeNotifier {
   void Function(AppState state)? onRemindersChanged;
 
   List<Habit> habits = [];
-  final Map<int, Set<String>> habitDone = {};
+  final Map<int, HabitLog> logs = {};
+  List<HabitCategory> categories = [];
   List<TaskItem> tasks = [];
   List<ChoreList> choreLists = [];
   List<Chore> chores = [];
@@ -34,6 +50,12 @@ class AppState extends ChangeNotifier {
   bool loaded = false;
   Timer? _syncDebounce;
   Timer? _midnightTimer;
+
+  @override
+  void notifyListeners() {
+    _streaks.clear();
+    super.notifyListeners();
+  }
 
   // ---------------------------------------------------------------- settings
 
@@ -57,8 +79,7 @@ class AppState extends ChangeNotifier {
   ThemeMode get themeMode => switch (_meta['themeMode']) {
         'light' => ThemeMode.light,
         'dark' => ThemeMode.dark,
-        'system' => ThemeMode.system,
-        _ => onboarded ? ThemeMode.system : ThemeMode.dark,
+        _ => ThemeMode.system,
       };
   Future<void> setThemeMode(ThemeMode m) => setMeta('themeMode', m.name);
 
@@ -70,7 +91,6 @@ class AppState extends ChangeNotifier {
   /// True until someone who had the old look picks or keeps one.
   bool get offerNewLook => onboarded && !_meta.containsKey('palette');
   Future<void> answerNewLook({required bool accept}) async {
-    if (accept) await setMeta('themeMode', ThemeMode.dark.name, notify: false);
     await setPalette(accept ? defaultPaletteId : wallpaperPaletteId);
   }
 
@@ -111,6 +131,10 @@ class AppState extends ChangeNotifier {
       );
   Future<void> setLastTimerMode(TimerMode m) => setMeta('lastTimerMode', m.name);
 
+  /// The view last used on the Habits tab. Weekly, the calmest one, at first.
+  HabitsView get habitsView => HabitsView.values.asNameMap()[_meta['habitsView']] ?? HabitsView.weekly;
+  Future<void> setHabitsView(HabitsView v) => setMeta('habitsView', v.name);
+
   int get defaultReminderTime => _metaInt('reminderDefault', 8 * 60);
   Future<void> setDefaultReminderTime(int m) => setMeta('reminderDefault', '$m');
   int get choreReminderDefault => _metaInt('choreReminderDefault', 10 * 60);
@@ -126,14 +150,12 @@ class AppState extends ChangeNotifier {
   }
 
   /// Number of different days with at least one habit ticked.
-  int get daysWithTicks => {for (final days in habitDone.values) ...days}.length;
+  int get daysWithTicks => {for (final log in logs.values) ...log.done}.length;
 
   bool get onboarded => _metaBool('onboarded', false);
   Future<void> setOnboarded() async {
-    // Written down first: without them an onboarded app counts as an old one.
-    final palette = paletteId, mode = themeMode.name;
-    await setMeta('palette', palette, notify: false);
-    await setMeta('themeMode', mode, notify: false);
+    // Written down first: without it an onboarded app counts as an old one.
+    await setMeta('palette', paletteId, notify: false);
     await setMeta('onboarded', '1');
   }
 
@@ -157,11 +179,13 @@ class AppState extends ChangeNotifier {
 
     habits = (await db.query('habit', orderBy: 'sortOrder, id')).map(Habit.fromMap).toList();
     // Query first: a reload after a widget tick must never show empty ticks.
-    final logRows = await db.query('habit_log', where: 'done = 1');
-    habitDone.clear();
+    final logRows = await db.query('habit_log');
+    logs.clear();
     for (final r in logRows) {
-      habitDone.putIfAbsent(r['habitId'] as int, () => <String>{}).add(r['date'] as String);
+      logs.putIfAbsent(r['habitId'] as int, HabitLog.new).addRow(r);
     }
+    categories =
+        (await db.query('category', orderBy: 'sortOrder, id')).map(HabitCategory.fromMap).toList();
     tasks = (await db.query('task')).map(TaskItem.fromMap).toList();
     choreLists =
         (await db.query('chore_list', orderBy: 'sortOrder, id')).map(ChoreList.fromMap).toList();
@@ -246,45 +270,52 @@ class AppState extends ChangeNotifier {
   List<Habit> get activeHabits => habits.where((h) => !h.archived).toList();
   List<Habit> get archivedHabits => habits.where((h) => h.archived).toList();
 
-  Set<String> doneDatesFor(Habit h) => habitDone[h.id] ?? const <String>{};
+  /// Read only: changes go through [setDay].
+  HabitLog logFor(Habit h) => logs[h.id] ?? HabitLog();
 
-  bool isHabitDoneOn(Habit h, DateTime day) => doneDatesFor(h).contains(dateKey(day));
+  DayEntry entryOn(Habit h, DateTime day) => logFor(h)[dateKey(day)];
 
-  StreakResult streakFor(Habit h) =>
-      computeStreak(h, doneDatesFor(h), today: DateTime.now(), weekStartDay: weekStartDay);
+  bool isHabitDoneOn(Habit h, DateTime day) => logFor(h).done.contains(dateKey(day));
+
+  double amountOn(Habit h, DateTime day) => logFor(h).amounts[dateKey(day)] ?? 0;
+
+  double weekAmountFor(Habit h, DateTime day) => weekAmount(logFor(h), day, weekStartDay);
+
+  DayStatus statusOn(Habit h, DateTime day) =>
+      dayStatus(h, logFor(h), day, DateTime.now(), weekStartDay);
+
+  /// Streaks are asked for on every build, and a long history takes a while.
+  final Map<int, StreakResult> _streaks = {};
+  String? _streakDay;
+
+  StreakResult streakFor(Habit h) {
+    final now = DateTime.now();
+    if (_streakDay != dateKey(now)) {
+      _streaks.clear();
+      _streakDay = dateKey(now);
+    }
+    return _streaks[h.id!] ??= computeStreak(h, logFor(h), today: now, weekStartDay: weekStartDay);
+  }
 
   List<Habit> get habitsDueToday {
     final now = DateTime.now();
-    return activeHabits.where((h) => isDueToday(h, doneDatesFor(h), now, weekStartDay)).toList();
+    return activeHabits.where((h) => isDueToday(h, logFor(h), now, weekStartDay)).toList();
   }
 
   /// Habits shown for [day] in the Today week strip (any day of this week).
   List<Habit> habitsDueOn(DateTime day) {
     final d = dateOnly(day);
     if (d == dateOnly(DateTime.now())) return habitsDueToday;
+    final key = dateKey(d);
     return activeHabits
-        .where((h) => !parseDateKey(h.createdAt).isAfter(d) || doneDatesFor(h).contains(dateKey(d)))
-        .where((h) => h.isScheduledOn(d) || doneDatesFor(h).contains(dateKey(d)))
+        .where((h) => logFor(h).has(key) || (h.createdAt.compareTo(key) <= 0 && h.isScheduledOn(d)))
         .toList();
   }
 
-  /// (done, total) of habits for [day].
+  /// (done, total) of habits for [day]. Rest days are left out.
   (int, int) habitProgressOn(DateTime day) {
-    final list = habitsDueOn(day);
+    final list = habitsDueOn(day).where((h) => entryOn(h, day).mark != DayMark.rest);
     return (list.where((h) => isHabitDoneOn(h, day)).length, list.length);
-  }
-
-  /// Last 7 days for a habit, oldest first: true done, false missed, null n/a.
-  List<bool?> last7(Habit h) {
-    final today = DateTime.now();
-    return [
-      for (var i = 6; i >= 0; i--)
-        switch (dayStatus(h, doneDatesFor(h), addDays(today, -i), today, weekStartDay)) {
-          DayStatus.done => true,
-          DayStatus.missed => false,
-          _ => null,
-        },
-    ];
   }
 
   /// Set when a tick reaches a streak milestone; the UI celebrates it once.
@@ -312,8 +343,15 @@ class AppState extends ChangeNotifier {
       h.id = await db.insert('habit', map);
       habits.add(h);
     } else {
+      final i = habits.indexWhere((e) => e.id == h.id);
+      if (i >= 0) habits[i] = h;
       await db.update('habit', h.toMap(), where: 'id = ?', whereArgs: [h.id]);
+      // A new goal applies from today on. Earlier days keep what they earned.
+      final now = DateTime.now();
+      final e = entryOn(h, now);
+      if (e.amount != null && e.mark == null) await setAmount(h, now, e.amount!);
     }
+    await _dropUnusedCategories();
     notifyListeners();
     _scheduleReminderSync();
     return h;
@@ -325,42 +363,110 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> deleteHabit(Habit h) async {
-    habits.remove(h);
-    habitDone.remove(h.id);
+    habits.removeWhere((e) => e.id == h.id);
+    logs.remove(h.id);
     notifyListeners();
     await db.delete('habit_log', where: 'habitId = ?', whereArgs: [h.id]);
     await db.delete('habit', where: 'id = ?', whereArgs: [h.id]);
+    await _dropUnusedCategories();
     _scheduleReminderSync();
   }
 
-  /// One tap marks done, a second tap undoes. Memory first, then disk.
-  Future<void> toggleHabit(Habit h, DateTime day) async {
+  /// Every change to a habit's day goes through here. Memory first, then
+  /// disk. For Undo, pass the [entryOn] from before.
+  Future<void> setDay(Habit h, DateTime day, DayEntry entry) async {
     final key = dateKey(day);
-    final set = habitDone.putIfAbsent(h.id!, () => <String>{});
-    final nowDone = !set.contains(key);
-    if (nowDone) {
-      set.add(key);
-      if (key == todayKey()) {
-        final s = streakFor(h);
-        if ((s.inWeeks ? _weekMilestones : _dayMilestones).contains(s.current)) {
-          _milestone = (habit: h.name, count: s.current, weeks: s.inWeeks);
-        }
+    final before = streakFor(h).current;
+    logs.putIfAbsent(h.id!, HabitLog.new)[key] = entry;
+    _streaks.remove(h.id);
+    if (key == todayKey()) {
+      final s = streakFor(h);
+      if (s.current > before && (s.inWeeks ? _weekMilestones : _dayMilestones).contains(s.current)) {
+        _milestone = (habit: h.name, count: s.current, weeks: s.inWeeks);
       }
-    } else {
-      set.remove(key);
     }
     notifyListeners();
-    if (nowDone) {
-      await db.insert('habit_log', {'habitId': h.id, 'date': key, 'done': 1},
-          conflictAlgorithm: ConflictAlgorithm.replace);
-    } else {
+    if (entry.isEmpty) {
       await db.delete('habit_log', where: 'habitId = ? AND date = ?', whereArgs: [h.id, key]);
+    } else {
+      await db.insert('habit_log', entry.toMap(h.id!, key), conflictAlgorithm: ConflictAlgorithm.replace);
     }
     _scheduleReminderSync();
+  }
+
+  /// One tap marks done, a second tap undoes. A habit for several times a
+  /// day goes up by one, and back by one once it is complete.
+  Future<void> toggleHabit(Habit h, DateTime day) {
+    final log = logFor(h);
+    final key = dateKey(day);
+    if (h.isCounted) {
+      final n = timesOn(h, log, key);
+      return setAmount(h, day, (n < h.timesPerDay ? n + 1 : h.timesPerDay - 1).toDouble());
+    }
+    final e = log[key];
+    return setDay(h, day, e.done || e.mark == DayMark.slip ? DayEntry.none : const DayEntry(done: true));
   }
 
   Future<void> markHabitDone(Habit h, DateTime day) async {
     if (!isHabitDoneOn(h, day)) await toggleHabit(h, day);
+  }
+
+  /// Replaces the day's amount (or number of times). Zero clears the day.
+  Future<void> setAmount(Habit h, DateTime day, double amount) {
+    final v = roundAmount(amount);
+    return setDay(h, day, v <= 0 ? DayEntry.none : DayEntry(done: amountCounts(h, v), amount: v));
+  }
+
+  Future<void> addAmount(Habit h, DateTime day, double amount) =>
+      setAmount(h, day, amountOn(h, day) + amount);
+
+  /// Marks a rest day or a relapse; null takes the mark off again. An amount
+  /// already logged on a rest day stays.
+  Future<void> setMark(Habit h, DateTime day, DayMark? mark) {
+    final amount = mark == DayMark.slip ? null : entryOn(h, day).amount;
+    return setDay(
+      h,
+      day,
+      DayEntry(
+        done: mark == null && amount != null && amountCounts(h, amount),
+        amount: amount,
+        mark: mark,
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------- categories
+
+  HabitCategory? categoryOf(Habit h) {
+    for (final c in categories) {
+      if (c.id == h.categoryId) return c;
+    }
+    return null;
+  }
+
+  /// Categories that have a habit on the Habits tab.
+  List<HabitCategory> get activeCategories =>
+      categories.where((c) => habits.any((h) => !h.archived && h.categoryId == c.id)).toList();
+
+  /// The category with this name, added when it is new.
+  Future<HabitCategory> categoryNamed(String name, String icon) async {
+    for (final c in categories) {
+      if (c.name.toLowerCase() == name.toLowerCase()) return c;
+    }
+    final c = HabitCategory(name: name, icon: icon, sortOrder: categories.isEmpty ? 0 : categories.last.sortOrder + 1);
+    c.id = await db.insert('category', c.toMap()..remove('id'));
+    categories.add(c);
+    return c;
+  }
+
+  /// A category exists only while a habit uses it, so there is no list to
+  /// clean up and a typing mistake goes away by itself.
+  Future<void> _dropUnusedCategories() async {
+    final used = {for (final h in habits) h.categoryId};
+    for (final c in categories.where((c) => !used.contains(c.id)).toList()) {
+      categories.remove(c);
+      await db.delete('category', where: 'id = ?', whereArgs: [c.id]);
+    }
   }
 
   // ---------------------------------------------------------------- tasks
@@ -570,16 +676,21 @@ class AppState extends ChangeNotifier {
     s.id = await db.insert('focus_session', map);
     focusSessions.add(s);
     notifyListeners();
+    final h = s.linkedType == LinkedType.habit ? habitById(s.linkedId) : null;
+    final amount = h != null && h.isMeasure ? focusAmount(s.durationMin, h.unit) : null;
+    if (amount != null) await addAmount(h!, parseDateKey(s.dateKeyValue), amount);
   }
 
   // ---------------------------------------------------------------- today
 
-  /// (done, total) across today's habits, tasks and chores.
+  /// (done, total) across today's habits, tasks and chores. A rest day or a
+  /// slip is an answer: it isn't done, but there is nothing left to do.
   (int, int) get todayProgress {
     final now = DateTime.now();
     var done = 0;
     var total = 0;
     for (final h in habitsDueToday) {
+      if (entryOn(h, now).mark != null) continue;
       total++;
       if (isHabitDoneOn(h, now)) done++;
     }
@@ -601,14 +712,24 @@ class AppState extends ChangeNotifier {
 
   /// Habit completion % between [from] and [to]; null if nothing expected.
   double? habitCompletionPct(DateTime from, DateTime to) {
-    var done = 0;
-    var expected = 0;
+    var done = 0.0;
+    var expected = 0.0;
     for (final h in activeHabits) {
-      final (d, e) = habitCompletion(h, doneDatesFor(h), from, to);
+      final (d, e) = habitCompletion(h, logFor(h), from, to);
       done += d;
       expected += e;
     }
     return expected == 0 ? null : done / expected;
+  }
+
+  /// Everything logged for a measurable habit from [from] to today.
+  double amountSince(Habit h, DateTime from) {
+    final key = dateKey(from);
+    return roundAmount(logFor(h)
+        .amounts
+        .entries
+        .where((e) => e.key.compareTo(key) >= 0)
+        .fold(0, (sum, e) => sum + e.value));
   }
 
   double? choreCompletionThisWeek() {
@@ -676,6 +797,10 @@ class AppState extends ChangeNotifier {
   Future<void> importData(Map<String, Object?> json) async {
     if (json['app'] != 'habit_builder' || json['tables'] is! Map) {
       throw const FormatException('This file is not a Habit Builder backup.');
+    }
+    if ((json['schemaVersion'] as int? ?? 1) > AppDatabase.schemaVersion) {
+      throw const FormatException(
+          'This backup is from a newer version of Habit Builder. Update the app, then import it again.');
     }
     final tablesJson = (json['tables'] as Map).cast<String, Object?>();
     final keepAdsRemoved = _meta['adsRemoved'];

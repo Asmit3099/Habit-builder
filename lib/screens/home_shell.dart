@@ -4,13 +4,15 @@ import 'package:provider/provider.dart';
 import '../data/app_state.dart';
 import '../models/models.dart';
 import '../logic/feedback.dart';
+import '../logic/units.dart';
 import '../services/focus_timer.dart';
 import '../services/native_bridge.dart';
 import '../ui/celebration.dart';
 import '../ui/common.dart';
+import '../ui/habit_controls.dart';
 import '../ui/pill_nav.dart';
 import 'chores_screen.dart';
-import 'habit_edit_screen.dart';
+import 'habit_day_sheet.dart';
 import 'habits_screen.dart';
 import 'task_sheet.dart';
 import 'tasks_screen.dart';
@@ -29,12 +31,15 @@ class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   late final FocusTimerController _timer;
   late final AppState _app;
-  bool _wasAllDone = false;
+
+  /// How many things were done today, and whether that was all of them.
+  late (int, bool) _before;
 
   final _choresOpen = ValueNotifier(false);
+  final _category = ValueNotifier<int?>(null);
   late final _pages = [
     const TodayScreen(),
-    const HabitsScreen(),
+    HabitsScreen(category: _category),
     TasksScreen(choresOpen: _choresOpen),
   ];
 
@@ -50,7 +55,7 @@ class _HomeShellState extends State<HomeShell> {
     _timer = context.read<FocusTimerController>();
     _timer.addListener(_onTimer);
     _app = context.read<AppState>();
-    _wasAllDone = _allDoneToday();
+    _before = _today();
     _app.addListener(_onApp);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onTimer());
   }
@@ -60,21 +65,24 @@ class _HomeShellState extends State<HomeShell> {
     _timer.removeListener(_onTimer);
     _app.removeListener(_onApp);
     _choresOpen.dispose();
+    _category.dispose();
     super.dispose();
   }
 
-  bool _allDoneToday() {
+  (int, bool) _today() {
     final (done, total) = _app.todayProgress;
-    return total > 0 && done == total;
+    return (done, total > 0 && done == total);
   }
 
   /// Celebrates streak milestones and finishing everything for today.
   void _onApp() {
     if (!mounted) return;
     final m = _app.takeMilestone();
-    final allDone = _allDoneToday();
-    final justFinished = allDone && !_wasAllDone;
-    _wasAllDone = allDone;
+    final (done, allDone) = _today();
+    // A rest day or a slip can also leave nothing open. No confetti for that.
+    final (wasDone, wasAllDone) = _before;
+    final justFinished = allDone && !wasAllDone && done > wasDone;
+    _before = (done, allDone);
     if (m != null) {
       final unit = m.weeks ? 'week' : 'day';
       showCelebration(
@@ -125,7 +133,17 @@ class _HomeShellState extends State<HomeShell> {
     final habit = c.linkedType == LinkedType.habit ? app.habitById(c.linkedId) : null;
     final task = c.linkedType == LinkedType.task ? app.taskById(c.linkedId) : null;
     if (habit == null && task == null) return;
-    if (habit != null && app.isHabitDoneOn(habit, DateTime.now())) return;
+    final now = DateTime.now();
+    if (habit != null && habit.isMeasure) {
+      // Time was added to the habit already. Pages or km only the user knows.
+      if (focusAmount(1, habit.unit) != null) {
+        showSnack(context, 'Focus time added to ${habit.name}: ${dayText(app, habit, now)}');
+      } else {
+        showHabitDay(context, habit, now);
+      }
+      return;
+    }
+    if (habit != null && app.isHabitDoneOn(habit, now)) return;
     if (task != null && task.isDone) return;
     showDialog(
       context: context,
@@ -133,16 +151,18 @@ class _HomeShellState extends State<HomeShell> {
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.celebration_outlined),
         title: const Text('Focus session complete'),
-        content: Text('Mark "${habit?.name ?? task!.title}" as done?'),
+        content: Text(habit != null && habit.isCounted
+            ? 'Add one to "${habit.name}"? ${dayText(app, habit, now)} so far.'
+            : 'Mark "${habit?.name ?? task!.title}" as done?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Not yet')),
           FilledButton(
             onPressed: () {
-              if (habit != null) app.markHabitDone(habit, DateTime.now());
+              if (habit != null) app.markHabitDone(habit, now);
               if (task != null) app.setTaskDone(task, true);
               Navigator.pop(ctx);
             },
-            child: const Text('Mark done'),
+            child: Text(habit != null && habit.isCounted ? 'Add one' : 'Mark done'),
           ),
         ],
       ),
@@ -155,7 +175,7 @@ class _HomeShellState extends State<HomeShell> {
         1 => (
             Icons.add_circle_outline_rounded,
             'New habit',
-            () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HabitEditScreen())),
+            () => createHabit(context, _category),
           ),
         _ when choresOpen => (Icons.playlist_add_rounded, 'New chore list', () => showChoreListEditor(context)),
         _ => (Icons.add_task_rounded, 'Add task', () => showTaskSheet(context)),

@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
+import '../logic/units.dart';
 import '../ui/common.dart';
 import '../ui/palettes.dart';
 import '../utils/dates.dart';
@@ -39,6 +40,7 @@ class _StatsScreenState extends State<StatsScreen> {
     final ranked = [...state.activeHabits]
       ..sort((a, b) => state.streakFor(b).best.compareTo(state.streakFor(a).best));
     final top = ranked.take(5).toList();
+    final measured = state.activeHabits.where((h) => h.isMeasure).toList();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Stats')),
@@ -105,6 +107,23 @@ class _StatsScreenState extends State<StatsScreen> {
               ),
             ),
           ),
+          if (measured.isNotEmpty) ...[
+            const SectionHeader('Amounts'),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (final h in measured)
+                    ListTile(
+                      leading: Icon(habitIcon(h.icon), color: habitColor(context, h.color)),
+                      title: Text(h.name),
+                      subtitle: Text('${formatAmount(state.amountSince(h, weekStart), h.unit)} this week\n'
+                          '${formatAmount(state.amountSince(h, monthStart), h.unit)} this month'),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SectionHeader('Best streaks'),
           if (top.isEmpty)
             const EmptyState(

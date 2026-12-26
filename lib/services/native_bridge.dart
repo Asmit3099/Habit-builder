@@ -22,7 +22,8 @@ enum HomeWidget {
   today('Today Timeline', 'Habits, to-dos and chores for today, in time order.'),
   list('All Habits', 'Every habit with its streak, this week and a tick button.'),
   card('Habit Card', 'One habit: tick it off and see your last weeks at a glance.', perHabit: true),
-  week('Habit Week', 'This week for one habit. Tap a day to fix a missed tick.', perHabit: true);
+  week('Habit Week', 'This week for one habit. Tap a day to change it.', perHabit: true),
+  progress('Habit Progress', 'A ring that fills up to your goal, and a button to add to it.', perHabit: true);
 
   const HomeWidget(this.title, this.description, {this.perHabit = false});
 

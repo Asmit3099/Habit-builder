@@ -34,9 +34,18 @@ const Map<String, IconData> habitIcons = {
   'clean': Icons.cleaning_services_outlined,
   'pets': Icons.pets_outlined,
   'language': Icons.translate,
+  'chart': Icons.bar_chart_rounded,
+  'block': Icons.block,
 };
 
 IconData habitIcon(String key) => habitIcons[key] ?? Icons.check_circle_outline;
+
+/// Tab names grow together, up to what fits on a small phone.
+TextScaler tabTextScaler(BuildContext context) => MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2);
+
+/// How long an animation takes: no time at all when they are turned off.
+Duration motion(BuildContext context, int milliseconds) =>
+    MediaQuery.disableAnimationsOf(context) ? Duration.zero : Duration(milliseconds: milliseconds);
 
 /// A stored habit colour, adjusted to stay clear on the current theme.
 Color habitColor(BuildContext context, int stored) => displayColor(stored, Theme.of(context).brightness);
@@ -169,6 +178,11 @@ class TickButton extends StatefulWidget {
     required this.label,
     this.color,
     this.enabled = true,
+    this.asks = false,
+    this.progress,
+    this.icon,
+    this.text,
+    this.onLongPress,
   });
 
   final bool done;
@@ -176,6 +190,17 @@ class TickButton extends StatefulWidget {
   final String label;
   final Color? color;
   final bool enabled;
+
+  /// A tap opens a question instead of changing something at once.
+  final bool asks;
+
+  /// How much of the goal is reached, drawn as an arc. Null for a plain tick.
+  final double? progress;
+
+  /// Instead of the check mark when done, and of the empty circle before.
+  final IconData? icon;
+  final String? text;
+  final VoidCallback? onLongPress;
 
   @override
   State<TickButton> createState() => _TickButtonState();
@@ -192,6 +217,7 @@ class _TickButtonState extends State<TickButton> with SingleTickerProviderStateM
   }
 
   void _tap() {
+    if (widget.asks) return widget.onTap();
     final willBeDone = !widget.done;
     Haptics.tick(willBeDone);
     if (willBeDone && !MediaQuery.of(context).disableAnimations) _c.forward(from: 0);
@@ -204,14 +230,21 @@ class _TickButtonState extends State<TickButton> with SingleTickerProviderStateM
         ? (widget.color ?? Theme.of(context).colorScheme.primary)
         : Theme.of(context).disabledColor;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final progress = widget.done ? null : widget.progress;
+    final size = widget.progress == null ? 30.0 : 34.0;
+    final icon = widget.icon ?? (widget.done ? Icons.check_rounded : null);
+    final inside = widget.done ? onHabitColor(c) : c;
     return Semantics(
       button: true,
-      checked: widget.done,
+      checked: widget.asks ? null : widget.done,
       enabled: widget.enabled,
       label: widget.label,
+      onTap: widget.enabled ? _tap : null,
+      onLongPress: widget.enabled ? widget.onLongPress : null,
       excludeSemantics: true,
       child: InkResponse(
         onTap: widget.enabled ? _tap : null,
+        onLongPress: widget.enabled ? widget.onLongPress : null,
         radius: 26,
         child: SizedBox(
           width: 48,
@@ -251,22 +284,30 @@ class _TickButtonState extends State<TickButton> with SingleTickerProviderStateM
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOut,
-              width: 30,
-              height: 30,
+              width: size,
+              height: size,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: widget.done ? c : Colors.transparent,
-                border: Border.all(color: c, width: 2.2),
+                border: Border.all(color: progress == null ? c : c.withValues(alpha: 0.3), width: 2.2),
                 boxShadow: [
                   BoxShadow(color: c.withValues(alpha: widget.done && dark ? 0.4 : 0), blurRadius: 10),
                 ],
               ),
+              foregroundDecoration: progress == null ? null : _ArcDecoration(progress, c),
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 180),
                 transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
-                child: widget.done
-                    ? Icon(Icons.check_rounded, key: const ValueKey(1), size: 20, color: onHabitColor(c))
-                    : const SizedBox(key: ValueKey(0)),
+                child: widget.text != null
+                    ? Text(
+                        widget.text!,
+                        key: ValueKey(widget.text),
+                        textScaler: TextScaler.noScaling,
+                        style: TextStyle(fontSize: 14, height: 1, fontWeight: FontWeight.w800, color: inside),
+                      )
+                    : icon != null
+                        ? Icon(icon, key: ValueKey(icon), size: 20, color: inside)
+                        : const SizedBox(key: ValueKey(0)),
               ),
             ),
           ),
@@ -276,42 +317,37 @@ class _TickButtonState extends State<TickButton> with SingleTickerProviderStateM
   }
 }
 
-/// Last 7 days as small dots (today last). Done = filled with a check,
-/// missed = hollow, not scheduled or still open = faint outline.
-class WeekDots extends StatelessWidget {
-  const WeekDots({super.key, required this.statuses, required this.color});
+/// Part of a circle's outline, from the top clockwise.
+class _ArcDecoration extends Decoration {
+  const _ArcDecoration(this.value, this.color);
 
-  /// Oldest first; true = done, false = missed, null = not scheduled/open.
-  final List<bool?> statuses;
+  final double value;
   final Color color;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final done = statuses.where((s) => s == true).length;
-    return Semantics(
-      label: '$done of the last ${statuses.length} days done',
-      excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final s in statuses)
-            Container(
-              margin: const EdgeInsets.only(right: 4),
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: s == true ? color : null,
-                border: s == null
-                    ? Border.all(color: scheme.outline.withValues(alpha: 0.6), width: 1)
-                    : Border.all(color: color.withValues(alpha: s == true ? 1 : 0.45), width: 1.6),
-              ),
-              child: s == true ? Icon(Icons.check_rounded, size: 10, color: onHabitColor(color)) : null,
-            ),
-        ],
-      ),
-    );
+  Decoration? lerpFrom(Decoration? a, double t) => a is _ArcDecoration
+      ? _ArcDecoration(a.value + (value - a.value) * t, Color.lerp(a.color, color, t)!)
+      : super.lerpFrom(a, t);
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _ArcBoxPainter(this);
+}
+
+class _ArcBoxPainter extends BoxPainter {
+  const _ArcBoxPainter(this.arc);
+
+  final _ArcDecoration arc;
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    if (arc.value <= 0) return;
+    final paint = Paint()
+      ..color = arc.color
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 3;
+    canvas.drawArc((offset & configuration.size!).deflate(1.5), -math.pi / 2,
+        math.pi * 2 * arc.value.clamp(0, 1), false, paint);
   }
 }
 
@@ -512,8 +548,14 @@ Future<bool> confirm(
   return r ?? false;
 }
 
-void showSnack(BuildContext context, String message) {
+void showSnack(BuildContext context, String message, {VoidCallback? undo}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+    ..showSnackBar(SnackBar(
+      content: Text(message),
+      // An action would keep the message up until it is tapped.
+      persist: false,
+      duration: Duration(seconds: undo == null ? 4 : 5),
+      action: undo == null ? null : SnackBarAction(label: 'Undo', onPressed: undo),
+    ));
 }
