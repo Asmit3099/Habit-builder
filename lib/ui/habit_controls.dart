@@ -7,6 +7,7 @@ import '../logic/habit_log.dart';
 import '../logic/streaks.dart';
 import '../logic/units.dart';
 import '../models/models.dart';
+import '../screens/habit_day_sheet.dart' show showAddAmount;
 import '../utils/dates.dart';
 import 'celebration.dart' show Haptics;
 import 'common.dart';
@@ -20,14 +21,14 @@ double? goalProgress(AppState state, Habit h, DateTime day) {
   return (amount / h.target!).clamp(0.0, 1.0);
 }
 
-/// Where the day stands, such as "15 of 30 min" or "Stayed away". Null for a
+/// Where the day stands, such as "15 of 30 min" or "Survived". Null for a
 /// plain tick: the check mark already says it.
 String? dayText(AppState state, Habit h, DateTime day) {
   final e = state.entryOn(h, day);
   if (e.mark == DayMark.rest) return 'Rest day';
   if (h.isQuit) {
-    if (e.mark == DayMark.slip) return 'Slipped. Tomorrow is a new start';
-    return e.done ? 'Stayed away' : 'Did you stay away?';
+    if (e.mark == DayMark.slip) return 'Relapsed. Tomorrow is a new start';
+    return e.done ? 'Survived' : 'Not marked yet';
   }
   if (h.isCounted) return '${timesOn(h, state.logFor(h), dateKey(day))} of ${h.timesPerDay} times';
   if (!h.isMeasure) return null;
@@ -39,21 +40,43 @@ String? dayText(AppState state, Habit h, DateTime day) {
   return h.hasWeeklyAmount ? '$text this week' : text;
 }
 
-/// Adds the habit's quick amount, with Undo: there is no second tap that
-/// takes an amount back.
-void quickAdd(BuildContext context, Habit h, DateTime day) {
+/// Adds [amount] to the day, with Undo.
+void addAmount(BuildContext context, Habit h, DateTime day, double amount) {
   final state = context.read<AppState>();
   final before = state.entryOn(h, day);
-  state.addAmount(h, day, h.quickAdd);
+  Haptics.tick(true);
+  state.addAmount(h, day, amount);
   showSnack(
     context,
-    '${formatAmount(h.quickAdd, h.unit)} added to ${h.name}',
+    '${formatAmount(amount, h.unit)} added to ${h.name}',
     undo: () => state.setDay(h, day, before),
   );
 }
 
-/// Notes a slip on a quit habit. Kind words, no alarm.
-void markSlip(BuildContext context, Habit h, DateTime day) {
+/// Takes everything off the day again, with Undo.
+void resetDay(BuildContext context, Habit h, DateTime day) {
+  final state = context.read<AppState>();
+  final before = state.entryOn(h, day);
+  Haptics.light();
+  state.setDay(h, day, DayEntry.none);
+  showSnack(
+    context,
+    (before.amount ?? 0) > 0 ? '${h.name} is back to 0' : 'Day cleared',
+    undo: () => state.setDay(h, day, before),
+  );
+}
+
+const IconData survivedIcon = Icons.shield_rounded;
+const IconData relapsedIcon = Icons.close_rounded;
+
+/// Fill and mark of a relapse. Clear to see, but not an alarm: no red.
+(Color, Color) relapsedColors(BuildContext context) {
+  final scheme = Theme.of(context).colorScheme;
+  return (scheme.inverseSurface, scheme.onInverseSurface);
+}
+
+/// Marks a relapse on a quit habit. Kind words, no alarm.
+void markRelapsed(BuildContext context, Habit h, DateTime day) {
   final state = context.read<AppState>();
   final before = state.entryOn(h, day);
   Haptics.light();
@@ -61,12 +84,157 @@ void markSlip(BuildContext context, Habit h, DateTime day) {
   final best = state.streakFor(h).best;
   showSnack(
     context,
-    best > 1 ? 'Slip noted. Your best of $best days still stands.' : 'Slip noted. Tomorrow is a new start.',
+    best > 1
+        ? 'Marked as relapsed. Your best of $best days still stands.'
+        : 'Marked as relapsed. Tomorrow is a new start.',
     undo: () => state.setDay(h, day, before),
   );
 }
 
-/// The one-tap button of a habit: tick, one more time, or add an amount.
+/// The two answers of a quit habit, side by side. The chosen one is filled;
+/// tapping it again takes it back.
+class QuitButtons extends StatelessWidget {
+  const QuitButtons({super.key, required this.habit, required this.day, this.enabled = true});
+
+  final Habit habit;
+  final DateTime day;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final scheme = Theme.of(context).colorScheme;
+    final e = state.entryOn(habit, day);
+    final color = habitColor(context, habit.color);
+    final (relapsed, onRelapsed) = relapsedColors(context);
+    void clear() {
+      Haptics.tick(false);
+      state.setDay(habit, day, DayEntry.none);
+    }
+
+    return Row(
+      children: [
+        Expanded(
+          child: _Answer(
+            name: habit.name,
+            label: 'Survived',
+            icon: survivedIcon,
+            chosen: e.done,
+            line: color,
+            fill: color,
+            onFill: onHabitColor(color),
+            onTap: !enabled
+                ? null
+                : e.done
+                    ? clear
+                    : () {
+                        Haptics.tick(true);
+                        state.setDay(habit, day, const DayEntry(done: true));
+                      },
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _Answer(
+            name: habit.name,
+            label: 'Relapsed',
+            icon: relapsedIcon,
+            chosen: e.mark == DayMark.slip,
+            line: scheme.onSurface,
+            fill: relapsed,
+            onFill: onRelapsed,
+            onTap: !enabled
+                ? null
+                : e.mark == DayMark.slip
+                    ? clear
+                    : () => markRelapsed(context, habit, day),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Answer extends StatelessWidget {
+  const _Answer({
+    required this.name,
+    required this.label,
+    required this.icon,
+    required this.chosen,
+    required this.line,
+    required this.fill,
+    required this.onFill,
+    required this.onTap,
+  });
+
+  final String name;
+  final String label;
+  final IconData icon;
+  final bool chosen;
+
+  /// Icon, text and outline before it is chosen.
+  final Color line;
+  final Color fill;
+  final Color onFill;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final off = onTap == null && !chosen;
+    final fg = chosen
+        ? onFill
+        : off
+            ? t.disabledColor
+            : line;
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: onTap != null,
+      selected: chosen,
+      label: '$label: $name',
+      hint: chosen && onTap != null ? 'Tap to undo' : null,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: AnimatedContainer(
+        duration: motion(context, 180),
+        decoration: BoxDecoration(
+          color: chosen ? fill : fill.withValues(alpha: 0),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: chosen ? fill : fg.withValues(alpha: 0.5), width: 1.5),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      children: [
+                        Icon(icon, size: 22, color: fg),
+                        const SizedBox(width: 8),
+                        Text(label, style: t.textTheme.titleSmall?.copyWith(color: fg, fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The button of a build or measurable habit: tick, one more time, or ask for
+/// an amount. A quit habit has [QuitButtons].
 class HabitButton extends StatelessWidget {
   const HabitButton({super.key, required this.habit, required this.day, this.enabled = true, this.onLongPress});
 
@@ -85,13 +253,13 @@ class HabitButton extends StatelessWidget {
     if (h.isMeasure) {
       return TickButton(
         done: h.hasWeeklyAmount ? progress! >= 1 : e.done,
-        adds: true,
+        asks: true,
         progress: progress,
         icon: Icons.add_rounded,
         color: color,
         enabled: enabled,
-        label: 'Add ${formatAmount(h.quickAdd, h.unit)} to ${h.name}. ${dayText(state, h, day)}',
-        onTap: () => quickAdd(context, h, day),
+        label: 'Add to ${h.name}. ${dayText(state, h, day)}',
+        onTap: () => showAddAmount(context, h, day),
         onLongPress: onLongPress,
       );
     }
@@ -115,18 +283,13 @@ class HabitButton extends StatelessWidget {
     }
     return TickButton(
       done: e.done,
-      icon: switch (e.mark) {
-        DayMark.rest => _restIcon,
-        DayMark.slip => Icons.close_rounded,
-        null => null,
-      },
+      icon: e.mark == DayMark.rest ? _restIcon : null,
       color: color,
       enabled: enabled,
       label: switch (e) {
-        DayEntry(done: true) => '${h.name}, ${h.isQuit ? 'stayed away' : 'done'}. Tap to undo',
-        DayEntry(mark: DayMark.slip) => '${h.name}, slipped. Tap to undo',
+        DayEntry(done: true) => '${h.name}, done. Tap to undo',
         DayEntry(mark: DayMark.rest) => '${h.name}, rest day. Tap to mark it done',
-        _ => h.isQuit ? 'Mark ${h.name}: stayed away' : 'Mark ${h.name} done',
+        _ => 'Mark ${h.name} done',
       },
       onTap: () => state.toggleHabit(h, day),
       onLongPress: onLongPress,
@@ -138,11 +301,11 @@ class HabitButton extends StatelessWidget {
 const IconData _restIcon = Icons.fiber_manual_record;
 
 String statusWord(Habit h, DayStatus s) => switch (s) {
-      DayStatus.done => h.isQuit ? 'stayed away' : 'done',
+      DayStatus.done => h.isQuit ? 'survived' : 'done',
       DayStatus.partly => 'partly done',
       DayStatus.missed => h.isQuit ? 'not marked' : 'missed',
       DayStatus.rest => 'rest day',
-      DayStatus.slip => 'slipped',
+      DayStatus.slip => 'relapsed',
       DayStatus.notScheduled => 'nothing planned',
       DayStatus.future => 'upcoming',
       DayStatus.pending => 'today, still open',
@@ -170,18 +333,20 @@ class DayCircle extends StatelessWidget {
     final isToday = key == todayKey();
     final amount = state.amountOn(habit, day);
     final done = status == DayStatus.done;
+    final (relapsed, onRelapsed) = relapsedColors(context);
     final future = status == DayStatus.future;
     final inside = done ? onHabitColor(color) : color;
     // Amounts show their number; the rest shows a mark, or the date. Between
     // amounts a date would look like one.
     final Widget child = switch (status) {
-      DayStatus.done when !habit.isMeasure || amount == 0 => Icon(Icons.check_rounded, size: 20, color: inside),
+      DayStatus.done when !habit.isMeasure || amount == 0 =>
+        Icon(habit.isQuit ? survivedIcon : Icons.check_rounded, size: 20, color: inside),
       DayStatus.done || DayStatus.partly => Text(
           compactAmount(amount),
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: done ? inside : scheme.onSurface),
         ),
       DayStatus.rest => Icon(_restIcon, size: 10, color: color),
-      DayStatus.slip => Icon(Icons.close_rounded, size: 20, color: color),
+      DayStatus.slip => Icon(relapsedIcon, size: 20, color: onRelapsed),
       _ => Text(
           habit.isMeasure || habit.isCounted ? '–' : '${day.day}',
           style: TextStyle(fontSize: 14, color: future ? scheme.outline : scheme.onSurfaceVariant),
@@ -230,10 +395,11 @@ class DayCircle extends StatelessWidget {
                         color: switch (status) {
                           DayStatus.done => color,
                           DayStatus.partly => color.withValues(alpha: 0.24),
+                          DayStatus.slip => relapsed,
                           _ => null,
                         },
                         border: switch (status) {
-                          DayStatus.future => null,
+                          DayStatus.future || DayStatus.slip => null,
                           DayStatus.notScheduled => Border.all(color: scheme.outlineVariant),
                           _ when isToday => Border.all(color: color, width: 2.4),
                           _ => Border.all(color: color.withValues(alpha: 0.45), width: 1.4),
@@ -252,8 +418,8 @@ class DayCircle extends StatelessWidget {
   }
 }
 
-/// Seven days side by side. A tap ticks; for amounts it opens the day, and so
-/// does a long press.
+/// Seven days side by side. A tap ticks; where there is more to choose from
+/// (an amount, survived or relapsed) it opens the day, and so does a long press.
 class DayRow extends StatelessWidget {
   const DayRow({super.key, required this.habit, required this.first, required this.onOpen});
 
@@ -279,7 +445,7 @@ class DayRow extends StatelessWidget {
                 onLongPress: open ? () => onOpen(day) : null,
                 onTap: !open
                     ? null
-                    : habit.isMeasure
+                    : habit.isMeasure || habit.isQuit
                         ? () => onOpen(day)
                         : () {
                             Haptics.tick(!state.isHabitDoneOn(habit, day));

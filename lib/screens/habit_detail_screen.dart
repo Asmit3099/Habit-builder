@@ -160,7 +160,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                 habit.isMeasure
                     ? 'Tap a day to change its amount.'
                     : habit.isQuit
-                        ? 'Tap the days you stayed away. Hold a day to note a slip.'
+                        ? 'Tap a day to mark it survived or relapsed.'
                         : 'Tap a day to tick or untick it. Hold it for a rest day.',
                 style: Theme.of(context).textTheme.bodySmall),
           ),
@@ -287,8 +287,12 @@ class _TodayCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                HabitButton(habit: h, day: now, onLongPress: open),
-                const SizedBox(width: 8),
+                if (h.isQuit)
+                  const SizedBox(width: 10)
+                else ...[
+                  HabitButton(habit: h, day: now, onLongPress: open),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -316,24 +320,37 @@ class _TodayCard extends StatelessWidget {
               ),
             Padding(
               padding: const EdgeInsets.only(left: 10, top: 6),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (h.isMeasure || h.isCounted)
-                    OutlinedButton(onPressed: open, child: Text(h.isMeasure ? 'Enter an amount' : 'Change')),
-                  if (h.isQuit)
-                    OutlinedButton(
-                      onPressed: e.mark == DayMark.slip ? null : () => markSlip(context, h, now),
-                      child: const Text('I slipped'),
-                    )
-                  else
-                    OutlinedButton(
-                      onPressed: () => state.setMark(h, now, e.mark == DayMark.rest ? null : DayMark.rest),
-                      child: Text(e.mark == DayMark.rest ? 'Not a rest day' : 'Rest day'),
+              child: h.isQuit
+                  ? QuitButtons(habit: h, day: now)
+                  : Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (h.isMeasure)
+                          FilledButton.icon(
+                            icon: const Icon(Icons.add_rounded),
+                            label: const Text('Add amount'),
+                            onPressed: () => showAddAmount(context, h, now),
+                          ),
+                        if ((e.amount ?? 0) > 0) ...[
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.edit_outlined),
+                            // The pencil at the top edits the habit itself.
+                            label: Text(h.isMeasure ? 'Edit amount' : 'Edit count'),
+                            onPressed: open,
+                          ),
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.restart_alt),
+                            label: const Text('Reset'),
+                            onPressed: () => resetDay(context, h, now),
+                          ),
+                        ],
+                        OutlinedButton(
+                          onPressed: () => state.setMark(h, now, e.mark == DayMark.rest ? null : DayMark.rest),
+                          child: Text(e.mark == DayMark.rest ? 'Not a rest day' : 'Rest day'),
+                        ),
+                      ],
                     ),
-                ],
-              ),
             ),
           ],
         ),
@@ -413,17 +430,17 @@ class HabitHeatmap extends StatelessWidget {
   }
 }
 
-/// Background, mark and icon of a day. A slip or a day off is never red.
+/// Background, mark and icon of a day. A relapse or a day off is never red.
 (Color?, Color, IconData?) _look(BuildContext context, Habit habit, DayStatus status) {
   final scheme = Theme.of(context).colorScheme;
   final color = habitColor(context, habit.color);
   return switch (status) {
-    DayStatus.done => (color, onHabitColor(color), Icons.check),
+    DayStatus.done => (color, onHabitColor(color), habit.isQuit ? survivedIcon : Icons.check),
     DayStatus.partly => (color.withValues(alpha: 0.26), scheme.onSurface, null),
     DayStatus.missed when habit.isQuit => (scheme.surfaceContainerHighest, scheme.onSurfaceVariant, null),
     DayStatus.missed => (scheme.errorContainer, scheme.onErrorContainer, Icons.close),
     DayStatus.rest => (color.withValues(alpha: 0.1), color, Icons.fiber_manual_record),
-    DayStatus.slip => (color.withValues(alpha: 0.2), color, Icons.close),
+    DayStatus.slip => (relapsedColors(context).$1, relapsedColors(context).$2, relapsedIcon),
     DayStatus.notScheduled => (null, scheme.onSurfaceVariant, null),
     DayStatus.pending => (null, scheme.onSurface, null),
     DayStatus.future => (null, scheme.outline, null),
@@ -464,8 +481,8 @@ class _HeatmapLegend extends StatelessWidget {
       runSpacing: 8,
       children: [
         if (habit.isQuit) ...[
-          item(DayStatus.done, 'Stayed away'),
-          item(DayStatus.slip, 'Slipped'),
+          item(DayStatus.done, 'Survived'),
+          item(DayStatus.slip, 'Relapsed'),
           item(DayStatus.missed, 'Not marked'),
         ] else ...[
           item(DayStatus.done, habit.isMeasure && habit.target != null && !habit.hasWeeklyAmount ? 'Goal reached' : 'Done'),
@@ -505,12 +522,12 @@ class _Encouragement extends StatelessWidget {
     final IconData icon;
     if (current == 0 && best == 0) {
       text = quit
-          ? 'Mark the first day you stay away, and your streak begins.'
+          ? 'Mark the first day you survive, and your streak begins.'
           : 'Every streak starts with one tick. Today is a great day to begin.';
       icon = Icons.rocket_launch_outlined;
     } else if (current == 0) {
       text = quit
-          ? 'You once stayed away $best ${plural(best)} in a row. One marked day starts your next run.'
+          ? 'You once survived $best ${plural(best)} in a row. One marked day starts your next run.'
           : 'You once showed up $best ${plural(best)} in a row. One tick starts your next run.';
       icon = Icons.replay_rounded;
     } else if (current >= best) {

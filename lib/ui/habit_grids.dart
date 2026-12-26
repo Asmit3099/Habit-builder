@@ -9,6 +9,7 @@ import '../logic/units.dart';
 import '../models/models.dart';
 import '../utils/dates.dart';
 import 'common.dart';
+import 'habit_controls.dart' show relapsedColors;
 
 /// Both grids draw everything with one painter each: a page of habits has
 /// thousands of days, and a widget for every day would make scrolling stutter.
@@ -21,7 +22,7 @@ TextPainter _text(String s, TextStyle style, TextScaler scaler) => TextPainter(
     )..layout();
 
 /// Weekdays down, weeks across, this week on the right. As many weeks as fit.
-/// Done is filled, a rest day has a dot, a slip a cross and today an outline.
+/// Done is filled, a rest day has a dot, a relapse a cross and today an outline.
 class HeatGrid extends StatelessWidget {
   const HeatGrid({super.key, required this.habit});
 
@@ -59,6 +60,7 @@ class HeatGrid extends StatelessWidget {
             left: labels,
             top: top,
             color: habitColor(context, habit.color),
+            relapsed: relapsedColors(context),
             label: TextStyle(fontFamily: t.textTheme.bodySmall?.fontFamily, fontSize: 11, color: t.colorScheme.onSurfaceVariant),
             scaler: scaler,
           ),
@@ -79,6 +81,7 @@ class _HeatPainter extends CustomPainter {
     required this.left,
     required this.top,
     required this.color,
+    required this.relapsed,
     required this.label,
     required this.scaler,
   });
@@ -92,6 +95,9 @@ class _HeatPainter extends CustomPainter {
   final double left;
   final double top;
   final Color color;
+
+  /// Fill and mark of a relapse.
+  final (Color, Color) relapsed;
   final TextStyle label;
   final TextScaler scaler;
 
@@ -127,22 +133,22 @@ class _HeatPainter extends CustomPainter {
       final strength = switch (s) {
         DayStatus.done => 1.0,
         DayStatus.partly => 0.5,
-        DayStatus.missed || DayStatus.pending || DayStatus.slip => 0.18,
+        DayStatus.missed || DayStatus.pending => 0.18,
         _ => 0.08,
       };
       // See-through, because a finished habit has a tinted card.
-      fill.color = color.withValues(alpha: strength);
+      fill.color = s == DayStatus.slip ? relapsed.$1 : color.withValues(alpha: strength);
       canvas.drawRRect(box, fill);
       if (s == DayStatus.rest) {
         canvas.drawCircle(rect.center, cell * 0.16, mark..color = color);
       } else if (s == DayStatus.slip) {
         final r = rect.deflate(cell * 0.3);
-        mark.color = color;
+        mark.color = relapsed.$2;
         canvas
           ..drawLine(r.topLeft, r.bottomRight, mark)
           ..drawLine(r.topRight, r.bottomLeft, mark);
       }
-      if (i == todayIndex && s != DayStatus.done) {
+      if (i == todayIndex && s != DayStatus.done && s != DayStatus.slip) {
         canvas.drawRRect(
           box.deflate(0.8),
           Paint()
@@ -161,6 +167,7 @@ class _HeatPainter extends CustomPainter {
       old.cell != cell ||
       old.left != left ||
       old.color != color ||
+      old.relapsed != relapsed ||
       old.label != label ||
       old.weekStartDay != weekStartDay ||
       !listEquals(old.days, days);

@@ -51,6 +51,39 @@
                     android:layout_gravity="center" android:src="@drawable/widget_check"
                     android:importantForAccessibility="no" android:visibility="gone" />
             </FrameLayout>
+            <LinearLayout
+                android:id="@+id/answers"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:orientation="horizontal" android:visibility="gone">
+                <FrameLayout
+                    android:id="@+id/survived"
+                    android:layout_width="48dp" android:layout_height="48dp">
+                    <ImageView
+                        android:id="@+id/survived_bg"
+                        android:layout_width="32dp" android:layout_height="32dp"
+                        android:layout_gravity="center" android:src="@drawable/widget_ring"
+                        android:importantForAccessibility="no" />
+                    <ImageView
+                        android:id="@+id/survived_icon"
+                        android:layout_width="20dp" android:layout_height="20dp"
+                        android:layout_gravity="center" android:src="@drawable/widget_shield"
+                        android:importantForAccessibility="no" />
+                </FrameLayout>
+                <FrameLayout
+                    android:id="@+id/relapsed"
+                    android:layout_width="48dp" android:layout_height="48dp">
+                    <ImageView
+                        android:id="@+id/relapsed_bg"
+                        android:layout_width="32dp" android:layout_height="32dp"
+                        android:layout_gravity="center" android:src="@drawable/widget_ring"
+                        android:importantForAccessibility="no" />
+                    <ImageView
+                        android:id="@+id/relapsed_icon"
+                        android:layout_width="20dp" android:layout_height="20dp"
+                        android:layout_gravity="center" android:src="@drawable/widget_cross"
+                        android:importantForAccessibility="no" />
+                </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent" android:layout_height="wrap_content"

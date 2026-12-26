@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
-import '../logic/habit_log.dart';
 import '../logic/streaks.dart';
 import '../models/models.dart';
 import '../ui/common.dart';
@@ -270,17 +269,15 @@ class _HabitCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       StreakChip(count: streak.current, unit: streak.unit),
-                      if (view == HabitsView.tick && h.isQuit && e.mark != DayMark.slip)
-                        IconButton(
-                          tooltip: 'I slipped today',
-                          icon: Icon(Icons.close_rounded, color: t.colorScheme.onSurfaceVariant),
-                          onPressed: () => markSlip(context, h, now),
-                        ),
-                      if (view != HabitsView.weekly || h.isMeasure)
+                      if (!h.isQuit && (view != HabitsView.weekly || h.isMeasure))
                         HabitButton(habit: h, day: now, onLongPress: open),
                     ],
                   ),
                   const SizedBox(height: 10),
+                  if (h.isQuit) ...[
+                    QuitButtons(habit: h, day: now),
+                    const SizedBox(height: 12),
+                  ],
                   switch (view) {
                     HabitsView.weekly => Column(
                         children: [
@@ -309,7 +306,7 @@ class _HabitCard extends StatelessWidget {
   String _line(AppState state) {
     final h = habit;
     final now = DateTime.now();
-    if (view != HabitsView.weekly) {
+    if (view != HabitsView.weekly || h.isQuit) {
       final text = dayText(state, h, now);
       if (text != null) return text;
     } else if (h.hasWeeklyAmount) {

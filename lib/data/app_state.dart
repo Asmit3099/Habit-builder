@@ -79,8 +79,7 @@ class AppState extends ChangeNotifier {
   ThemeMode get themeMode => switch (_meta['themeMode']) {
         'light' => ThemeMode.light,
         'dark' => ThemeMode.dark,
-        'system' => ThemeMode.system,
-        _ => onboarded ? ThemeMode.system : ThemeMode.dark,
+        _ => ThemeMode.system,
       };
   Future<void> setThemeMode(ThemeMode m) => setMeta('themeMode', m.name);
 
@@ -92,7 +91,6 @@ class AppState extends ChangeNotifier {
   /// True until someone who had the old look picks or keeps one.
   bool get offerNewLook => onboarded && !_meta.containsKey('palette');
   Future<void> answerNewLook({required bool accept}) async {
-    if (accept) await setMeta('themeMode', ThemeMode.dark.name, notify: false);
     await setPalette(accept ? defaultPaletteId : wallpaperPaletteId);
   }
 
@@ -156,10 +154,8 @@ class AppState extends ChangeNotifier {
 
   bool get onboarded => _metaBool('onboarded', false);
   Future<void> setOnboarded() async {
-    // Written down first: without them an onboarded app counts as an old one.
-    final palette = paletteId, mode = themeMode.name;
-    await setMeta('palette', palette, notify: false);
-    await setMeta('themeMode', mode, notify: false);
+    // Written down first: without it an onboarded app counts as an old one.
+    await setMeta('palette', paletteId, notify: false);
     await setMeta('onboarded', '1');
   }
 
@@ -424,7 +420,7 @@ class AppState extends ChangeNotifier {
   Future<void> addAmount(Habit h, DateTime day, double amount) =>
       setAmount(h, day, amountOn(h, day) + amount);
 
-  /// Marks a rest day or a slip; null takes the mark off again. An amount
+  /// Marks a rest day or a relapse; null takes the mark off again. An amount
   /// already logged on a rest day stays.
   Future<void> setMark(Habit h, DateTime day, DayMark? mark) {
     final amount = mark == DayMark.slip ? null : entryOn(h, day).amount;

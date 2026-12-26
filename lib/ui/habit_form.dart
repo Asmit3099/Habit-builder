@@ -30,7 +30,7 @@ const Map<HabitType, (String, IconData, String)> _kinds = {
   HabitType.quit: (
       'Quit',
       Icons.block,
-      'Something you want to stop. Mark each day you stay away from it. A slip starts the streak again.',
+      'Something you want to stop. Mark each day as survived or relapsed. A relapse starts the streak again.',
     ),
   HabitType.measure: ('Measurable', Icons.bar_chart_rounded, 'An amount: minutes, pages, km...'),
 };

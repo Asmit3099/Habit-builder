@@ -5,6 +5,7 @@ import 'package:habit_builder/logic/habit_log.dart';
 import 'package:habit_builder/models/models.dart';
 import 'package:habit_builder/screens/habit_create_screen.dart';
 import 'package:habit_builder/screens/habit_day_sheet.dart';
+import 'package:habit_builder/screens/habit_detail_screen.dart';
 import 'package:habit_builder/screens/habit_edit_screen.dart';
 import 'package:habit_builder/screens/home_shell.dart';
 import 'package:habit_builder/ui/common.dart';
@@ -68,7 +69,7 @@ void main() {
     _test('quit explains itself and is saved from the second page', (tester) async {
       final s = await _create(tester);
       await _tap(tester, find.text('Quit'));
-      expect(find.textContaining('A slip starts the streak again'), findsOneWidget);
+      expect(find.textContaining('A relapse starts the streak again'), findsOneWidget);
       await _tap(tester, find.text('Continue'));
       expect(tester.widget<TextButton>(find.widgetWithText(TextButton, 'Save')).onPressed, isNull);
       await tester.enterText(find.byType(TextField), 'No sugar');
@@ -124,7 +125,7 @@ void main() {
       expect(find.text('Kind: Measurable'), findsOneWidget);
       expect(find.text('Build'), findsNothing);
       await tester.enterText(find.widgetWithText(TextField, 'Amount per day'), '10');
-      await tester.enterText(find.widgetWithText(TextField, 'One tap adds'), '5');
+      await tester.enterText(find.widgetWithText(TextField, 'Quick amount'), '5');
       await _tap(tester, find.text('Save changes'));
       final h = s.habitById(6)!;
       expect((h.target, h.step), (10, 5));
@@ -143,11 +144,70 @@ void main() {
   });
 
   group('logging on Today', () {
-    _test('one tap adds an amount, and Undo takes it back', (tester) async {
+    _test('plus asks how much to add, and Undo takes it back', (tester) async {
       final s = await busyState();
       await showScreen(tester, s, const HomeShell());
-      final add = find.bySemanticsLabel(RegExp('^Add 15 min to Reading'));
+      final add = find.bySemanticsLabel(RegExp('^Add to Reading'));
       await _tap(tester, add);
+      expect(s.amountOn(s.habitById(6)!, now), 15, reason: 'nothing is added before the answer');
+      await tester.enterText(find.widgetWithText(TextField, 'How much?'), '7,5');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Add 7.5 min'));
+      expect(s.amountOn(s.habitById(6)!, now), 22.5);
+      await _tap(tester, add);
+      await _tap(tester, find.text('+ 15 min'));
+      expect(s.amountOn(s.habitById(6)!, now), 37.5);
+      expect(find.byType(BottomSheet), findsNothing);
+      await tester.tap(find.text('Undo').last);
+      await tester.pumpAndSettle();
+      expect(s.amountOn(s.habitById(6)!, now), 22.5);
+    });
+
+    _test('an amount can be edited and reset where it is added', (tester) async {
+      final s = await busyState();
+      final h = s.habitById(6)!;
+      await showScreen(tester, s, const HomeShell());
+      final add = find.bySemanticsLabel(RegExp('^Add to Reading'));
+      await _tap(tester, add);
+      expect(find.text('Today so far: 15 min'), findsOneWidget);
+      await _tap(tester, find.text('Edit'));
+      await tester.enterText(find.widgetWithText(TextField, 'Total for the day'), '5');
+      await _tap(tester, find.text('Save'));
+      expect(s.amountOn(h, now), 5);
+      await _tap(tester, add);
+      await _tap(tester, find.text('Reset to 0'));
+      expect(s.entryOn(h, now).isEmpty, isTrue);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(s.amountOn(h, now), 5);
+      // Nothing to edit or reset yet: only the question.
+      await s.setDay(h, now, DayEntry.none);
+      await _tap(tester, add);
+      expect(find.text('Reset to 0'), findsNothing);
+      expect(find.text('Edit'), findsNothing);
+    });
+
+    _test('the habit page has Add, Edit and Reset', (tester) async {
+      final s = await busyState();
+      final h = s.habitById(6)!;
+      await showScreen(tester, s, HabitDetailScreen(habitId: h.id!));
+      await _tap(tester, find.text('Add amount'));
+      await _tap(tester, find.text('+ 30 min'));
+      expect(s.amountOn(h, now), 45);
+      await _tap(tester, find.text('Edit amount'));
+      await tester.enterText(find.widgetWithText(TextField, 'Total for the day'), '20');
+      await _tap(tester, find.text('Save'));
+      expect(s.amountOn(h, now), 20);
+      await _tap(tester, find.text('Reset'));
+      expect(s.amountOn(h, now), 0);
+      expect(find.text('Edit amount'), findsNothing);
+    });
+
+    _test('a day reaches its goal through the question', (tester) async {
+      final s = await busyState();
+      await showScreen(tester, s, const HomeShell());
+      await _tap(tester, find.bySemanticsLabel(RegExp('^Add to Reading')));
+      await _tap(tester, find.text('+ 15 min'));
       expect(s.amountOn(s.habitById(6)!, now), 30);
       expect(s.isHabitDoneOn(s.habitById(6)!, now), isTrue);
       expect(find.text('30 of 30 min'), findsOneWidget);
@@ -157,18 +217,37 @@ void main() {
       expect(s.isHabitDoneOn(s.habitById(6)!, now), isFalse);
     });
 
-    _test('a slip ends the streak in kind words', (tester) async {
+    _test('a relapse ends the streak in kind words', (tester) async {
       final s = await busyState();
       final h = s.habitById(5)!;
       expect(s.streakFor(h).current, 8);
       await showScreen(tester, s, const HomeShell());
-      await _tap(tester, find.byTooltip('I slipped: No phone in bed'));
+      await _tap(tester, find.bySemanticsLabel('Relapsed: No phone in bed'));
       expect(s.entryOn(h, now).mark, DayMark.slip);
       expect((s.streakFor(h).current, s.streakFor(h).best), (0, 20));
-      expect(find.text('Slip noted. Your best of 20 days still stands.'), findsOneWidget);
+      expect(find.text('Marked as relapsed. Your best of 20 days still stands.'), findsOneWidget);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(s.streakFor(h).current, 8);
+    });
+
+    _test('survived and relapsed replace each other, and a second tap clears', (tester) async {
+      final s = await busyState();
+      final h = s.habitById(5)!;
+      await showScreen(tester, s, const HomeShell());
+      for (final tab in ['Today', 'Habits']) {
+        await _tap(tester, _tab(tab));
+        final survived = find.bySemanticsLabel('Survived: No phone in bed');
+        final relapsed = find.bySemanticsLabel('Relapsed: No phone in bed');
+        await _tap(tester, survived);
+        expect((s.entryOn(h, now).done, s.entryOn(h, now).mark), (true, null), reason: tab);
+        await _tap(tester, relapsed);
+        expect((s.entryOn(h, now).done, s.entryOn(h, now).mark), (false, DayMark.slip), reason: tab);
+        await _tap(tester, survived);
+        expect((s.entryOn(h, now).done, s.entryOn(h, now).mark), (true, null), reason: tab);
+        await _tap(tester, survived);
+        expect(s.entryOn(h, now).isEmpty, isTrue, reason: tab);
+      }
     });
 
     _test('several times a day counts up, then back by one', (tester) async {
@@ -229,17 +308,17 @@ void main() {
 
     _test('clearing a day can be undone', (tester) async {
       final s = await open(tester, 6);
-      await _tap(tester, find.text('Clear this day'));
+      await _tap(tester, find.text('Reset to 0'));
       expect(s.entryOn(s.habitById(6)!, now).isEmpty, isTrue);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(s.amountOn(s.habitById(6)!, now), 15);
     });
 
-    _test('a quit habit has a slip and no rest day', (tester) async {
+    _test('a quit habit has survived and relapsed, and no rest day', (tester) async {
       final s = await open(tester, 5);
       expect(find.text('Rest day'), findsNothing);
-      await _tap(tester, find.text('Slipped'));
+      await _tap(tester, find.text('Relapsed'));
       expect(s.entryOn(s.habitById(5)!, now).mark, DayMark.slip);
       expect(find.byType(BottomSheet), findsNothing);
     });

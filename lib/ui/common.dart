@@ -178,7 +178,7 @@ class TickButton extends StatefulWidget {
     required this.label,
     this.color,
     this.enabled = true,
-    this.adds = false,
+    this.asks = false,
     this.progress,
     this.icon,
     this.text,
@@ -191,8 +191,8 @@ class TickButton extends StatefulWidget {
   final Color? color;
   final bool enabled;
 
-  /// Every tap adds something, also once it is done.
-  final bool adds;
+  /// A tap opens a question instead of changing something at once.
+  final bool asks;
 
   /// How much of the goal is reached, drawn as an arc. Null for a plain tick.
   final double? progress;
@@ -217,7 +217,8 @@ class _TickButtonState extends State<TickButton> with SingleTickerProviderStateM
   }
 
   void _tap() {
-    final willBeDone = !widget.done || widget.adds;
+    if (widget.asks) return widget.onTap();
+    final willBeDone = !widget.done;
     Haptics.tick(willBeDone);
     if (willBeDone && !MediaQuery.of(context).disableAnimations) _c.forward(from: 0);
     widget.onTap();
@@ -235,7 +236,7 @@ class _TickButtonState extends State<TickButton> with SingleTickerProviderStateM
     final inside = widget.done ? onHabitColor(c) : c;
     return Semantics(
       button: true,
-      checked: widget.adds ? null : widget.done,
+      checked: widget.asks ? null : widget.done,
       enabled: widget.enabled,
       label: widget.label,
       onTap: widget.enabled ? _tap : null,

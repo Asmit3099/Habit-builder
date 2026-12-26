@@ -117,7 +117,7 @@ class _HabitCreateScreenState extends State<HabitCreateScreen> {
         return;
       }
     }
-    // Whether you stayed away is best asked when the day is nearly over.
+    // Whether you survived is best asked when the day is nearly over.
     _time ??= _form.habit.isQuit ? 21 * 60 : state.defaultReminderTime;
     setState(() => _form.habit.reminderTime = on ? _time : null);
   }

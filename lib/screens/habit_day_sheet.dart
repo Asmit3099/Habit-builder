@@ -11,8 +11,159 @@ import '../ui/habit_controls.dart';
 import '../ui/habit_form.dart' show AmountField, NumberStepper;
 import '../utils/dates.dart';
 
+/// Asks how much to add to a day of a measurable habit. An amount that is
+/// already there can be edited or reset from here too.
+void showAddAmount(BuildContext context, Habit habit, DateTime day) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => _AddSheet(
+      habit: habit,
+      day: day,
+      onEdit: () {
+        if (context.mounted) showHabitDay(context, habit, day);
+      },
+    ),
+  );
+}
+
+/// The habit and what [line] says about it, on top of its sheets.
+class _SheetHead extends StatelessWidget {
+  const _SheetHead({required this.habit, required this.title, required this.line});
+
+  final Habit habit;
+  final String title;
+  final String line;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final color = habitColor(context, habit.color);
+    return Row(
+      children: [
+        CircleAvatar(
+          radius: 22,
+          backgroundColor: color.withValues(alpha: 0.18),
+          child: Icon(habitIcon(habit.icon), color: color),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+              Text(line, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AddSheet extends StatefulWidget {
+  const _AddSheet({required this.habit, required this.day, required this.onEdit});
+
+  final Habit habit;
+  final DateTime day;
+  final VoidCallback onEdit;
+
+  @override
+  State<_AddSheet> createState() => _AddSheetState();
+}
+
+class _AddSheetState extends State<_AddSheet> {
+  final _amount = TextEditingController();
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  void _add(double? amount) {
+    if (amount == null || amount <= 0) return;
+    addAmount(context, widget.habit, widget.day, amount);
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.read<AppState>();
+    final t = Theme.of(context);
+    final h = widget.habit;
+    final typed = parseAmount(_amount.text);
+    final soFar = state.amountOn(h, widget.day);
+    final when = friendlyDate(dateKey(widget.day));
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _SheetHead(habit: h, title: 'Add to ${h.name}', line: '$when · ${dayText(state, h, widget.day)}'),
+            const SizedBox(height: 16),
+            AmountField(
+              controller: _amount,
+              unit: h.unit,
+              label: 'How much?',
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _add(typed),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final times in const [1, 2, 4])
+                  ActionChip(
+                    label: Text('+ ${formatAmount(h.quickAdd * times, h.unit)}'),
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    onPressed: () => _add(h.quickAdd * times),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: typed == null || typed <= 0 ? null : () => _add(typed),
+              child: Text(typed == null || typed <= 0 ? 'Add' : 'Add ${formatAmount(typed, h.unit)}'),
+            ),
+            if (soFar > 0) ...[
+              const SizedBox(height: 12),
+              Text('$when so far: ${formatAmount(soFar, h.unit)}', style: t.textTheme.bodyMedium),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Edit'),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      widget.onEdit();
+                    },
+                  ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.restart_alt),
+                    label: const Text('Reset to 0'),
+                    onPressed: () {
+                      resetDay(context, h, widget.day);
+                      Navigator.pop(context);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Everything that can be set for one day of a habit: the exact amount, a
-/// rest day, a slip, or nothing at all.
+/// rest day, survived or relapsed, or nothing at all.
 void showHabitDay(BuildContext context, Habit habit, DateTime day) {
   showModalBottomSheet<void>(
     context: context,
@@ -60,8 +211,8 @@ class _DaySheetState extends State<_DaySheet> {
   }
 
   void _clear() {
-    showSnack(context, 'Day cleared', undo: () => _state.setDay(_h, widget.day, _before));
-    _set(DayEntry.none);
+    resetDay(context, _h, widget.day);
+    _close();
   }
 
   void _change(double by) {
@@ -76,33 +227,16 @@ class _DaySheetState extends State<_DaySheet> {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context);
-    final color = habitColor(context, _h.color);
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 22,
-                  backgroundColor: color.withValues(alpha: 0.18),
-                  child: Icon(habitIcon(_h.icon), color: color),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_h.name, style: t.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                      Text('${friendlyDate(dateKey(widget.day))} · ${_h.scheduleLabel(_state.weekStartDay)}',
-                          style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                    ],
-                  ),
-                ),
-              ],
+            _SheetHead(
+              habit: _h,
+              title: _h.name,
+              line: '${friendlyDate(dateKey(widget.day))} · ${_h.scheduleLabel(_state.weekStartDay)}',
             ),
             const SizedBox(height: 16),
             if (_h.isMeasure) ..._amountPart() else if (_h.isCounted) ..._timesPart() else ..._choices(),
@@ -127,7 +261,7 @@ class _DaySheetState extends State<_DaySheet> {
             child: AmountField(
               controller: _amount,
               unit: _h.unit,
-              label: 'Amount',
+              label: 'Total for the day',
               hint: '0',
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _saveAmount(),
@@ -177,25 +311,32 @@ class _DaySheetState extends State<_DaySheet> {
         selected: rest,
         onTap: () => _mark(rest ? null : DayMark.rest),
       ),
-      if (!_before.isEmpty) _Choice(icon: Icons.restart_alt, title: 'Clear this day', selected: false, onTap: _clear),
+      if (!_before.isEmpty)
+        _Choice(
+          icon: Icons.restart_alt,
+          title: (_before.amount ?? 0) > 0 ? 'Reset to 0' : 'Clear this day',
+          selected: false,
+          onTap: _clear,
+        ),
     ];
   }
 
   List<Widget> _choices() => [
         _Choice(
-          icon: Icons.check_rounded,
-          title: _h.isQuit ? 'Stayed away' : 'Done',
+          icon: _h.isQuit ? survivedIcon : Icons.check_rounded,
+          title: _h.isQuit ? 'Survived' : 'Done',
+          text: _h.isQuit ? 'You stayed away from it' : null,
           selected: _before.done,
           onTap: () => _set(const DayEntry(done: true)),
         ),
         if (_h.isQuit)
           _Choice(
-            icon: Icons.close_rounded,
-            title: 'Slipped',
+            icon: relapsedIcon,
+            title: 'Relapsed',
             text: 'Starts the streak again. Your best stays.',
             selected: _before.mark == DayMark.slip,
             onTap: () {
-              markSlip(context, _h, widget.day);
+              if (_before.mark != DayMark.slip) markRelapsed(context, _h, widget.day);
               _close();
             },
           )

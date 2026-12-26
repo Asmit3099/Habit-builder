@@ -145,7 +145,17 @@ class WidgetStore private constructor(private val db: SQLiteDatabase) : Closeabl
     fun tapHabit(habitId: Int, day: LocalDate, tap: Tap) {
         val habit = habit(habitId) ?: return
         if (!canTickOn(day, today)) return
-        val entry = afterTap(habit, log(habitId), day, tap) ?: return
+        write(habitId, day, afterTap(habit, log(habitId), day, tap) ?: return)
+    }
+
+    /** Sets a measurable habit's amount for [day], worked out from the one it has. */
+    fun changeAmount(habitId: Int, day: LocalDate, change: (Double) -> Double) {
+        val habit = habit(habitId)?.takeIf { it.isMeasure } ?: return
+        if (!canTickOn(day, today)) return
+        write(habitId, day, withAmount(habit, change(log(habitId).amounts[day] ?: 0.0)))
+    }
+
+    private fun write(habitId: Int, day: LocalDate, entry: DayEntry) {
         if (entry.isEmpty) {
             db.delete("habit_log", "habitId = ? AND date = ?", arrayOf("$habitId", "$day"))
             return
@@ -154,8 +164,9 @@ class WidgetStore private constructor(private val db: SQLiteDatabase) : Closeabl
             put("habitId", habitId)
             put("date", "$day")
             put("done", if (entry.done) 1 else 0)
-            // Only habits from schema 2 have amounts, so the column exists.
+            // Only habits from schema 2 have these, so the columns exist.
             if (entry.amount != null) put("value", entry.amount)
+            if (entry.slip) put("state", "slip")
         }
         db.insertWithOnConflict("habit_log", null, row, SQLiteDatabase.CONFLICT_REPLACE)
     }

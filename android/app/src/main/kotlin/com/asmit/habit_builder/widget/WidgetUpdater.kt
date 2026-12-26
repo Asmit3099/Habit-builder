@@ -32,7 +32,13 @@ import java.util.concurrent.Executors
 /** Builds and pushes the content of every home screen widget. */
 object WidgetUpdater {
     private const val MAX_ROWS = 40
+
+    /** The row with survived and relapsed on a widget for one habit, in dp. */
+    private const val ANSWERS_HEIGHT = 52
     private val TYPES = listOf(WidgetActions.HABIT, WidgetActions.TASK, WidgetActions.CHORE)
+
+    /** For the pictures of many days, which can't follow the theme: clear on light and dark. */
+    private const val RELAPSE_GREY = 0xFF757575.toInt()
 
     private val DAY = intArrayOf(R.id.day_0, R.id.day_1, R.id.day_2, R.id.day_3, R.id.day_4, R.id.day_5, R.id.day_6)
     private val DAY_LABEL = intArrayOf(
@@ -162,9 +168,9 @@ object WidgetUpdater {
         val views = newWidget(context, WidgetKind.CARD)
         val habit = selectedHabit(context, store, widgetId) ?: return chooseHabit(context, views, widgetId)
         val log = store.log(habit.id)
-        views.bindHabitHeader(context, habit, log, store)
+        views.bindHabitHeader(context, habit, log, store, pills = true)
         views.bindStreak(context, habit, log, store, narrow = true)
-        views.setOnClickPendingIntent(R.id.tick, WidgetActions.tap(context, habit.id, tapFor(habit, log, store.today)))
+        views.setTaps(context, habit, log, store.today)
         views.setOnClickPendingIntent(android.R.id.background, WidgetActions.openApp(context, habit.id))
         views.setImageViewBitmap(R.id.grid, heatGrid(context, manager, widgetId, habit, log, store))
         return views
@@ -181,8 +187,8 @@ object WidgetUpdater {
         val habit = selectedHabit(context, store, widgetId) ?: return chooseHabit(context, views, widgetId)
         val log = store.log(habit.id)
         val today = store.today
-        views.bindHabitHeader(context, habit, log, store)
-        views.setOnClickPendingIntent(R.id.tick, WidgetActions.tap(context, habit.id, tapFor(habit, log, today)))
+        views.bindHabitHeader(context, habit, log, store, pills = true)
+        views.setTaps(context, habit, log, today)
         views.setOnClickPendingIntent(android.R.id.background, WidgetActions.openApp(context, habit.id))
 
         fun of(goal: String) = context.getString(R.string.widget_of, goal)
@@ -222,7 +228,8 @@ object WidgetUpdater {
     private fun ring(context: Context, manager: AppWidgetManager, widgetId: Int, habit: Habit, part: Double): Bitmap {
         val (width, height) = sizeOf(context, manager, widgetId)
         // Space left after the name and paddings in widget_habit_progress.xml.
-        val dp = minOf(width - 24, height - 48).coerceIn(48, 240)
+        val answers = if (habit.isQuit) ANSWERS_HEIGHT else 0
+        val dp = minOf(width - 24, height - 48 - answers).coerceIn(48, 240)
         val size = dp * context.resources.displayMetrics.density
         val bitmap = Bitmap.createBitmap(size.toInt(), size.toInt(), Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -263,10 +270,17 @@ object WidgetUpdater {
         }
         // A measured habit shows its focus time as its amount already.
         val focus = if (habit.isMeasure) 0 else store.focusMinutes(habit.id, start)
-        views.setSubtitle(
-            if (focus > 0) "$progress · ${context.getString(R.string.widget_focus_minutes, focus)}" else progress,
-        )
-        views.setOnClickPendingIntent(R.id.tick, WidgetActions.tap(context, habit.id, tapFor(habit, log, store.today)))
+        val line = if (focus > 0) "$progress · ${context.getString(R.string.widget_focus_minutes, focus)}" else progress
+        if (habit.isQuit) {
+            // Two buttons leave less room; the days below say which week.
+            val short = context.getString(
+                R.string.widget_count, doneInWeek(log, store.today, store.weekStartDay), weekTarget(habit),
+            )
+            views.setSubtitle(short, line)
+        } else {
+            views.setSubtitle(line)
+        }
+        views.setTaps(context, habit, log, store.today)
         views.setOnClickPendingIntent(android.R.id.background, WidgetActions.openApp(context, habit.id))
 
         // Taller cells on a taller widget. 88dp: header, day letters and paddings.
@@ -285,7 +299,7 @@ object WidgetUpdater {
             views.setTextViewText(DAY_LABEL[i], letter(day))
             views.setTextColorRes(context, DAY_LABEL[i], if (isToday) R.color.widget_primary else R.color.widget_text_dim)
             views.bindDayCell(context, i, habit, status, isToday)
-            val mark = if (shown) null else markFor(status)
+            val mark = if (shown) null else markFor(habit, status)
             views.setTextViewText(
                 DAY_NUM[i],
                 when {
@@ -306,11 +320,17 @@ object WidgetUpdater {
             views.setViewVisibility(DAY_CHECK[i], if (mark != null) View.VISIBLE else View.GONE)
             views.setImageViewResource(DAY_CHECK[i], mark ?: R.drawable.widget_check)
             val palette = habitPalette(habit.color)
-            views.tint(context, DAY_CHECK[i], if (isDone) palette.fill.on() else palette.line)
-            // An amount for an earlier day needs the app: a tap here can't be taken back.
-            if (canTickOn(day, store.today) && (isToday || !habit.isMeasure)) {
+            views.tint(
+                context, DAY_CHECK[i],
+                when {
+                    isDone -> palette.fill.on()
+                    status == DayStatus.SLIP -> relapse(context).fill.on()
+                    else -> palette.line
+                },
+            )
+            if (canTickOn(day, store.today)) {
                 views.setOnClickPendingIntent(
-                    DAY[i], WidgetActions.tap(context, habit.id, tapFor(habit, log, day), day),
+                    DAY[i], WidgetActions.tap(context, habit.id, dayTapFor(habit, log, day), day),
                 )
                 views.setContentDescription(DAY[i], button(context, habit, log, store, day, day.format(spoken)).label)
             } else {
@@ -324,19 +344,44 @@ object WidgetUpdater {
         return views
     }
 
-    private fun RemoteViews.bindHabitHeader(context: Context, habit: Habit, log: HabitLog, store: WidgetStore) {
+    /** The buttons of a widget for one habit. */
+    private fun RemoteViews.setTaps(context: Context, habit: Habit, log: HabitLog, today: LocalDate) {
+        if (habit.isQuit) {
+            setOnClickPendingIntent(R.id.survived, WidgetActions.tap(context, habit.id, tapFor(habit, log, today)))
+            setOnClickPendingIntent(R.id.relapsed, WidgetActions.tap(context, habit.id, relapseTapFor(log, today)))
+        } else {
+            setOnClickPendingIntent(R.id.tick, WidgetActions.tap(context, habit.id, tapFor(habit, log, today)))
+        }
+    }
+
+    /** The same for a list row, which can only fill in what its list does. */
+    private fun RemoteViews.setRowTaps(tap: Intent, relapse: Intent?) {
+        setOnClickFillInIntent(R.id.tick, tap)
+        setOnClickFillInIntent(R.id.survived, tap)
+        if (relapse != null) setOnClickFillInIntent(R.id.relapsed, relapse)
+    }
+
+    private fun relapseExtras(habit: Habit, log: HabitLog, today: LocalDate): Intent? =
+        if (habit.isQuit) WidgetActions.tapExtras(habit.id, relapseTapFor(log, today)) else null
+
+    /** [pills]: survived and relapsed have a row of their own instead of two round buttons. */
+    private fun RemoteViews.bindHabitHeader(
+        context: Context, habit: Habit, log: HabitLog, store: WidgetStore, pills: Boolean = false,
+    ) {
         setTextViewText(R.id.name, habit.name)
         val palette = habitPalette(habit.color)
         setImageViewBitmap(R.id.icon, WidgetIcons.bitmap(context, habit.icon, Color.WHITE, 26))
         tint(context, R.id.icon, palette.line)
         bindTick(context, palette, button(context, habit, log, store))
+        bindAnswers(context, palette, answers(habit, log, store.today), pills)
     }
 
     /** Where today stands. Null for a plain habit without a mark: its button says it. */
-    private fun todayText(context: Context, habit: Habit, log: HabitLog, store: WidgetStore): String? {
+    fun todayText(context: Context, habit: Habit, log: HabitLog, store: WidgetStore): String? {
         val today = store.today
         if (today in log.rest) return context.getString(R.string.widget_rest_day)
-        if (today in log.slips) return context.getString(R.string.widget_slipped_today)
+        if (today in log.slips) return context.getString(R.string.widget_relapsed_today)
+        if (habit.isQuit) return if (today in log.done) context.getString(R.string.widget_survived_today) else null
         if (habit.isCounted) return context.getString(R.string.widget_times, timesOn(habit, log, today), habit.timesPerDay)
         if (!habit.isMeasure) return null
         val amount = log.amounts[today] ?: 0.0
@@ -390,27 +435,37 @@ object WidgetUpdater {
         name: String = habit.name,
     ): Button {
         val done = day in log.done
-        val mark = markFor(dayStatus(habit, log, day, store.today, store.weekStartDay))
+        val mark = markFor(habit, dayStatus(habit, log, day, store.today, store.weekStartDay))
         return when {
             habit.isMeasure -> Button(
                 if (habit.hasWeeklyAmount) weekGoalMet(habit, log, day, store.weekStartDay) == true else done,
                 R.drawable.widget_plus,
-                context.getString(R.string.widget_add, formatAmount(habit.quickAdd, habit.unit), name),
+                context.getString(R.string.widget_add_to, name),
             )
             habit.isCounted -> Button(
                 done,
                 if (done) mark else R.drawable.widget_plus,
                 context.getString(if (done) R.string.widget_take_back else R.string.widget_add_one, name),
             )
-            day in log.slips -> Button(false, mark, context.getString(R.string.widget_slipped, name))
+            habit.isQuit -> Button(
+                done, mark,
+                context.getString(
+                    when (day) {
+                        in log.done -> R.string.widget_day_survived
+                        in log.slips -> R.string.widget_day_relapsed
+                        else -> R.string.widget_day_open
+                    },
+                    name,
+                ),
+            )
             day in log.rest -> Button(false, mark, context.getString(R.string.widget_resting, name))
             else -> checkButton(context, name, done)
         }
     }
 
-    /** The same marks as in the app: check, dot for a rest day, cross for a slip. */
-    private fun markFor(status: DayStatus): Int? = when (status) {
-        DayStatus.DONE -> R.drawable.widget_check
+    /** The same marks as in the app: check, or shield for survived, dot for a rest day, cross for a relapse. */
+    private fun markFor(habit: Habit, status: DayStatus): Int? = when (status) {
+        DayStatus.DONE -> if (habit.isQuit) R.drawable.widget_shield else R.drawable.widget_check
         DayStatus.REST -> R.drawable.widget_dot
         DayStatus.SLIP -> R.drawable.widget_cross
         else -> null
@@ -426,10 +481,36 @@ object WidgetUpdater {
         setContentDescription(R.id.tick, button.label)
     }
 
+    private class Answers(val name: String, val survived: Boolean, val relapsed: Boolean)
+
+    private fun answers(habit: Habit, log: HabitLog, today: LocalDate): Answers? =
+        if (habit.isQuit) Answers(habit.name, today in log.done, today in log.slips) else null
+
+    /** Survived and relapsed take the place of the tick. The chosen one is filled. */
+    private fun RemoteViews.bindAnswers(context: Context, palette: Palette, answers: Answers?, pills: Boolean) {
+        setViewVisibility(R.id.tick, if (answers == null) View.VISIBLE else View.GONE)
+        setViewVisibility(R.id.answers, if (answers == null) View.GONE else View.VISIBLE)
+        if (answers == null) return
+        val full = if (pills) R.drawable.widget_pill else R.drawable.widget_circle
+        val outline = if (pills) R.drawable.widget_pill_ring else R.drawable.widget_ring
+        fun bind(view: Int, bg: Int, icon: Int, chosen: Boolean, colors: Palette, label: Int) {
+            setImageViewResource(bg, if (chosen) full else outline)
+            tint(context, bg, if (chosen) colors.fill else colors.line)
+            tint(context, icon, if (chosen) colors.fill.on() else colors.line)
+            val text = context.getString(label, answers.name)
+            setContentDescription(view, if (chosen) context.getString(R.string.widget_chosen, text) else text)
+        }
+        bind(R.id.survived, R.id.survived_bg, R.id.survived_icon, answers.survived, palette, R.string.widget_survived)
+        bind(
+            R.id.relapsed, R.id.relapsed_bg, R.id.relapsed_icon, answers.relapsed, relapse(context), R.string.widget_relapsed,
+        )
+    }
+
     private fun RemoteViews.bindDayCell(context: Context, i: Int, habit: Habit, status: DayStatus, isToday: Boolean) {
         val palette = habitPalette(habit.color)
-        tint(context, DAY_BG[i], palette.fill, cellAlpha(status))
-        setViewVisibility(DAY_TODAY[i], if (isToday && status != DayStatus.DONE) View.VISIBLE else View.GONE)
+        val slip = status == DayStatus.SLIP
+        tint(context, DAY_BG[i], if (slip) relapse(context).fill else palette.fill, cellAlpha(status))
+        setViewVisibility(DAY_TODAY[i], if (isToday && status != DayStatus.DONE && !slip) View.VISIBLE else View.GONE)
         tint(context, DAY_TODAY[i], palette.line)
     }
 
@@ -458,7 +539,8 @@ object WidgetUpdater {
         val (width, height) = sizeOf(context, manager, widgetId)
         // Space left after the header and paddings in widget_habit_card.xml.
         val gridWidth = (width - 28).coerceAtLeast(60).toFloat()
-        val gridHeight = (height - 70).coerceAtLeast(40).toFloat()
+        // A quit habit has a lower header, and its two answers below it.
+        val gridHeight = (height - if (habit.isQuit) 56 + ANSWERS_HEIGHT else 70).coerceAtLeast(40).toFloat()
         val gap = if (gridHeight < 90) 2f else 3f
         val cell = ((gridHeight - 6 * gap) / 7).coerceIn(4f, 16f)
         val weeks = ((gridWidth + gap) / (cell + gap)).toInt().coerceIn(4, 40)
@@ -476,6 +558,7 @@ object WidgetUpdater {
             strokeWidth = 1.5f * density
             color = habit.color
         }
+        val cross = Paint(outline).apply { color = Color.WHITE }
         val radius = size * 0.25f
         val first = weekStartOf(store.today, store.weekStartDay).minusWeeks(weeks - 1L)
         for (w in 0 until weeks) for (d in 0..6) {
@@ -484,7 +567,7 @@ object WidgetUpdater {
             if (status == DayStatus.FUTURE) continue
             val x = w * step
             val y = d * step
-            fill.color = ColorUtils.setAlphaComponent(habit.color, cellAlpha(status))
+            fill.color = if (status == DayStatus.SLIP) RELAPSE_GREY else ColorUtils.setAlphaComponent(habit.color, cellAlpha(status))
             canvas.drawRoundRect(x, y, x + size, y + size, radius, radius, fill)
             if (status == DayStatus.REST) {
                 fill.color = habit.color
@@ -492,10 +575,10 @@ object WidgetUpdater {
             } else if (status == DayStatus.SLIP) {
                 val near = size * 0.3f
                 val far = size - near
-                canvas.drawLine(x + near, y + near, x + far, y + far, outline)
-                canvas.drawLine(x + far, y + near, x + near, y + far, outline)
+                canvas.drawLine(x + near, y + near, x + far, y + far, cross)
+                canvas.drawLine(x + far, y + near, x + near, y + far, cross)
             }
-            if (day == store.today && status != DayStatus.DONE) {
+            if (day == store.today && status != DayStatus.DONE && status != DayStatus.SLIP) {
                 val inset = outline.strokeWidth / 2
                 canvas.drawRoundRect(x + inset, y + inset, x + size - inset, y + size - inset, radius, radius, outline)
             }
@@ -551,11 +634,15 @@ object WidgetUpdater {
                 row.setTextViewText(DAY_NUM[i], letter(day))
                 if (status == DayStatus.DONE) {
                     row.setTextColor(DAY_NUM[i], onColor(habit.color))
+                } else if (status == DayStatus.SLIP) {
+                    row.setTextColorRes(context, DAY_NUM[i], R.color.widget_bg)
                 } else {
                     row.setTextColorRes(context, DAY_NUM[i], R.color.widget_text_dim)
                 }
             }
-            row.setOnClickFillInIntent(R.id.tick, WidgetActions.tapExtras(habit.id, tapFor(habit, log, today)))
+            row.setRowTaps(
+                WidgetActions.tapExtras(habit.id, tapFor(habit, log, today)), relapseExtras(habit, log, today),
+            )
             row.setOnClickFillInIntent(R.id.row, Intent().putExtra(WidgetActions.EXTRA_HABIT_ID, habit.id))
             habit.id.toLong() to row
         }
@@ -576,8 +663,11 @@ object WidgetUpdater {
         val done: Boolean,
         val button: Button,
         val tap: Intent,
-        /** False after a rest day or a slip: nothing left to do, but not done. */
+        /** False after a rest day or a relapse: nothing left to do, but not done. */
         val counts: Boolean = true,
+        /** Only for a quit habit. */
+        val answers: Answers? = null,
+        val relapse: Intent? = null,
     )
 
     private fun todayTimeline(context: Context, store: WidgetStore, widgetId: Int): RemoteViews {
@@ -595,6 +685,8 @@ object WidgetUpdater {
                     button = button(context, it, log, store),
                     tap = WidgetActions.tapExtras(it.id, tapFor(it, log, today)),
                     counts = !log.isMarked(today),
+                    answers = answers(it, log, today),
+                    relapse = relapseExtras(it, log, today),
                 )
             } + store.tasksForToday().map {
             Entry(
@@ -648,7 +740,8 @@ object WidgetUpdater {
             row.setImageViewBitmap(R.id.icon, WidgetIcons.bitmap(context, e.icon, Color.WHITE, 20))
             row.tint(context, R.id.icon, if (e.done) e.palette.fill.on() else e.palette.line)
             row.bindTick(context, e.palette, e.button)
-            row.setOnClickFillInIntent(R.id.tick, e.tap)
+            row.bindAnswers(context, e.palette, e.answers, pills = false)
+            row.setRowTaps(e.tap, e.relapse)
             row.setOnClickFillInIntent(
                 R.id.row,
                 Intent().apply { if (e.type == WidgetActions.HABIT) putExtra(WidgetActions.EXTRA_HABIT_ID, e.id) },
@@ -686,13 +779,18 @@ object WidgetUpdater {
     private fun habitPalette(color: Int) =
         Palette(Tint(color, color), Tint(WidgetIcons.onLight(color), WidgetIcons.onDark(color)))
 
-    private fun accentPalette(context: Context): Palette {
-        fun primary(night: Int): Int {
+    private fun accentPalette(context: Context) = palette(context, R.color.widget_primary)
+
+    /** A relapse stands out by contrast. It is never an alarming red. */
+    private fun relapse(context: Context) = palette(context, R.color.widget_text)
+
+    private fun palette(context: Context, color: Int): Palette {
+        fun of(night: Int): Int {
             val config = Configuration(context.resources.configuration)
             config.uiMode = (config.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
-            return context.createConfigurationContext(config).getColor(R.color.widget_primary)
+            return context.createConfigurationContext(config).getColor(color)
         }
-        val tint = Tint(primary(Configuration.UI_MODE_NIGHT_NO), primary(Configuration.UI_MODE_NIGHT_YES))
+        val tint = Tint(of(Configuration.UI_MODE_NIGHT_NO), of(Configuration.UI_MODE_NIGHT_YES))
         return Palette(tint, tint)
     }
 
@@ -710,9 +808,9 @@ object WidgetUpdater {
     }
 
     private fun cellAlpha(status: DayStatus): Int = when (status) {
-        DayStatus.DONE -> 0xFF
+        DayStatus.DONE, DayStatus.SLIP -> 0xFF
         DayStatus.PARTLY -> 0x80
-        DayStatus.MISSED, DayStatus.PENDING, DayStatus.SLIP -> 0x40
+        DayStatus.MISSED, DayStatus.PENDING -> 0x40
         DayStatus.REST, DayStatus.NOT_SCHEDULED, DayStatus.FUTURE -> 0x1A
     }
 

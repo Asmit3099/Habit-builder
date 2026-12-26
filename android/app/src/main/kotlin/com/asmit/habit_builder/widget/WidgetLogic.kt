@@ -39,6 +39,7 @@ data class Habit(
     val targetPerWeek: Boolean = false,
     val step: Double? = null,
 ) {
+    val isQuit get() = kind == Kind.QUIT
     val isMeasure get() = kind == Kind.MEASURE
     val timesPerDay get() = if (kind == Kind.BUILD) (target ?: 1.0).roundToInt().coerceIn(1, 99) else 1
 
@@ -169,20 +170,32 @@ fun dayStatus(
 // ------------------------------------------------------------------- taps
 
 /**
- * What a tap changes. [DONE] and [CLEAR] carry the state to set, so a quick
- * double tap can't undo itself. [ADD] counts every tap.
+ * What a tap changes. [DONE], [SLIP] (relapsed) and [CLEAR] carry the state to
+ * set, so a quick double tap can't undo itself. [ADD] counts every tap, and
+ * [ASK] changes nothing: it opens the question how much to add.
  */
-enum class Tap { DONE, CLEAR, ADD, REMOVE }
+enum class Tap { DONE, CLEAR, ADD, REMOVE, SLIP, ASK }
 
-data class DayEntry(val done: Boolean, val amount: Double? = null) {
-    val isEmpty get() = !done && (amount ?: 0.0) <= 0
+data class DayEntry(val done: Boolean, val amount: Double? = null, val slip: Boolean = false) {
+    val isEmpty get() = !done && !slip && (amount ?: 0.0) <= 0
 }
 
-/** What the button for [day] does next. */
+/** What the button for [day] does next; for a quit habit, its shield. */
 fun tapFor(habit: Habit, log: HabitLog, day: LocalDate): Tap = when {
-    habit.isMeasure -> Tap.ADD
+    habit.isMeasure -> Tap.ASK
     habit.isCounted -> if (timesOn(habit, log, day) < habit.timesPerDay) Tap.ADD else Tap.REMOVE
-    day in log.done || day in log.slips -> Tap.CLEAR
+    day in log.done -> Tap.CLEAR
+    else -> Tap.DONE
+}
+
+/** What the cross of a quit habit does next. */
+fun relapseTapFor(log: HabitLog, day: LocalDate): Tap = if (day in log.slips) Tap.CLEAR else Tap.SLIP
+
+/** A single day has room for one button: survived, then relapsed, then empty. */
+fun dayTapFor(habit: Habit, log: HabitLog, day: LocalDate): Tap = when {
+    !habit.isQuit -> tapFor(habit, log, day)
+    day in log.done -> Tap.SLIP
+    day in log.slips -> Tap.CLEAR
     else -> Tap.DONE
 }
 
@@ -191,16 +204,28 @@ fun tapFor(habit: Habit, log: HabitLog, day: LocalDate): Tap = when {
  * habit became another kind, and a plain tick must never replace an amount.
  */
 fun afterTap(habit: Habit, log: HabitLog, day: LocalDate, tap: Tap): DayEntry? {
-    val counts = habit.isMeasure || habit.isCounted
-    if (tap == Tap.DONE || tap == Tap.CLEAR) return if (counts) null else DayEntry(done = tap == Tap.DONE)
-    if (!counts) return null
-    val amount = if (habit.isMeasure) {
-        if (tap == Tap.REMOVE) return null
-        roundAmount((log.amounts[day] ?: 0.0) + habit.quickAdd)
-    } else {
-        (timesOn(habit, log, day) + if (tap == Tap.ADD) 1 else -1).coerceIn(0, habit.timesPerDay).toDouble()
+    if (habit.isMeasure) return null
+    if (habit.isCounted) {
+        val by = when (tap) {
+            Tap.ADD -> 1
+            Tap.REMOVE -> -1
+            else -> return null
+        }
+        val times = (timesOn(habit, log, day) + by).coerceIn(0, habit.timesPerDay).toDouble()
+        return DayEntry(amountCounts(habit, times), times)
     }
-    return DayEntry(amountCounts(habit, amount), amount)
+    return when (tap) {
+        Tap.DONE -> DayEntry(done = true)
+        Tap.CLEAR -> DayEntry(done = false)
+        Tap.SLIP -> if (habit.isQuit) DayEntry(done = false, slip = true) else null
+        else -> null
+    }
+}
+
+/** The day of a measurable habit with [amount] in place of what it had. */
+fun withAmount(habit: Habit, amount: Double): DayEntry {
+    val v = roundAmount(amount.coerceAtLeast(0.0))
+    return DayEntry(v > 0 && amountCounts(habit, v), v)
 }
 
 // ---------------------------------------------------------------- amounts
@@ -226,6 +251,15 @@ private val UNITS = listOf(
 ).associateBy { it.id }
 
 fun defaultStep(unit: String?): Double = UNITS[unit]?.step ?: 1.0
+
+private val GROUPED = Regex("""^\d{1,3}(,\d{3})+(\.\d*)?$""")
+
+/** Same rule as `parseAmount` in units.dart: reads "2.5", "2,5" and "1,000". */
+fun parseAmount(text: String): Double? {
+    val t = text.trim()
+    val v = t.replace(",", if (GROUPED.matches(t)) "" else ".").toDoubleOrNull() ?: return null
+    return if (!v.isFinite() || v <= 0 || v > 9_999_999) null else roundAmount(v)
+}
 
 fun roundAmount(v: Double): Double = (v * 1000).roundToLong() / 1000.0
 

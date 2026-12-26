@@ -132,7 +132,7 @@ class NotificationService {
   }
 
   static String _reminderText(Habit h) {
-    if (h.isQuit) return 'Did you stay away from it today? Tap to mark the day.';
+    if (h.isQuit) return 'Survived or relapsed today? Tap to mark the day.';
     if (h.isMeasure) return 'Time for "${h.name}". Tap to add an amount.';
     return 'Time for "${h.name}". Tap to tick it off.';
   }

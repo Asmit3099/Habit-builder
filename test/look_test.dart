@@ -27,11 +27,11 @@ void main() {
   setUpAll(loadPhoneFonts);
 
   group('who gets the new look', () {
-    test('a new install starts dark on Green & Black and keeps it', () async {
+    test('a new install starts on Green & Black and follows the phone', () async {
       final s = emptyState();
-      expect((s.paletteId, s.themeMode), (defaultPaletteId, ThemeMode.dark));
+      expect((s.paletteId, s.themeMode), (defaultPaletteId, ThemeMode.system));
       await s.setOnboarded();
-      expect((s.paletteId, s.themeMode, s.offerNewLook), (defaultPaletteId, ThemeMode.dark, false));
+      expect((s.paletteId, s.themeMode, s.offerNewLook), (defaultPaletteId, ThemeMode.system, false));
     });
 
     test('an app from before palettes keeps its look and is asked once', () async {
@@ -42,12 +42,12 @@ void main() {
       expect((s.paletteId, s.themeMode, s.offerNewLook), (wallpaperPaletteId, ThemeMode.system, false));
     });
 
-    test('trying the new look turns dark mode on', () async {
+    test('trying the new look keeps light or dark as it was', () async {
       final s = emptyState();
       await s.setMeta('onboarded', '1');
       await s.setThemeMode(ThemeMode.light);
       await s.answerNewLook(accept: true);
-      expect((s.paletteId, s.themeMode, s.offerNewLook), (defaultPaletteId, ThemeMode.dark, false));
+      expect((s.paletteId, s.themeMode, s.offerNewLook), (defaultPaletteId, ThemeMode.light, false));
     });
 
     test('restoring a backup from before palettes keeps the look on this phone', () async {
@@ -62,7 +62,7 @@ void main() {
             },
           };
       await s.importData(backup({'onboarded': '1', 'weekStart': '7'}));
-      expect((s.paletteId, s.pureBlack, s.themeMode, s.offerNewLook), ('rose', true, ThemeMode.dark, false));
+      expect((s.paletteId, s.pureBlack, s.themeMode, s.offerNewLook), ('rose', true, ThemeMode.system, false));
       expect(s.weekStartDay, 7);
 
       await s.importData(backup({'onboarded': '1', 'palette': 'teal', 'pureBlack': '0', 'themeMode': 'light'}));
@@ -171,7 +171,7 @@ void main() {
     await tester.tap(find.text('Try it'));
     await tester.pumpAndSettle();
     expect(find.text('Try it'), findsNothing);
-    expect((s.paletteId, s.themeMode), (defaultPaletteId, ThemeMode.dark));
+    expect((s.paletteId, s.themeMode), (defaultPaletteId, ThemeMode.system));
   });
 
   testWidgets('the theme page changes palette, mode and pure black', (tester) async {
@@ -270,10 +270,12 @@ void main() {
           final s = await state();
           await showScreen(tester, s, const Scaffold(body: SizedBox.expand()), size: size, textScale: scale);
           for (final h in s.activeHabits) {
-            showHabitDay(tester.element(find.byType(Scaffold)), h, DateTime.now());
-            await tester.pumpAndSettle();
-            Navigator.pop(tester.element(find.byType(BottomSheet)));
-            await tester.pumpAndSettle();
+            for (final show in [showHabitDay, if (h.isMeasure) showAddAmount]) {
+              show(tester.element(find.byType(Scaffold)), h, DateTime.now());
+              await tester.pumpAndSettle();
+              Navigator.pop(tester.element(find.byType(BottomSheet)));
+              await tester.pumpAndSettle();
+            }
           }
         });
       }

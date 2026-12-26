@@ -172,11 +172,12 @@ class WidgetLogicTest {
     fun aTapNeverErasesAnAmount() {
         val h = measure(30.0)
         val log = HabitLog(amounts = mapOf(today to 20.0))
-        assertEquals(Tap.ADD, tapFor(h, log, today))
-        assertEquals(DayEntry(true, 35.0), afterTap(h, log, today, Tap.ADD))
-        assertEquals(DayEntry(false, 15.0), afterTap(h, HabitLog(), today, Tap.ADD))
-        // From a button drawn while the habit was still a plain tick.
-        for (tap in listOf(Tap.DONE, Tap.CLEAR, Tap.REMOVE)) assertNull(afterTap(h, log, today, tap))
+        // Plus asks how much; no tap changes an amount by itself.
+        assertEquals(Tap.ASK, tapFor(h, log, today))
+        for (tap in Tap.entries) assertNull(afterTap(h, log, today, tap))
+        assertEquals(DayEntry(true, 35.0), withAmount(h, 35.0))
+        assertEquals(DayEntry(false, 7.5), withAmount(h, 7.5))
+        assertTrue(withAmount(measure(null), 0.0).isEmpty)
     }
 
     @Test
@@ -197,10 +198,37 @@ class WidgetLogicTest {
         assertEquals(Tap.DONE, tapFor(h, HabitLog(), today))
         assertEquals(Tap.DONE, tapFor(h, HabitLog(rest = setOf(today)), today))
         assertEquals(Tap.CLEAR, tapFor(h, HabitLog(setOf(today)), today))
-        assertEquals(Tap.CLEAR, tapFor(h, HabitLog(slips = setOf(today)), today))
+        assertEquals(Tap.DONE, tapFor(h, HabitLog(slips = setOf(today)), today))
         assertEquals(DayEntry(true), afterTap(h, HabitLog(), today, Tap.DONE))
         assertTrue(afterTap(h, HabitLog(setOf(today)), today, Tap.CLEAR)!!.isEmpty)
         assertNull(afterTap(h, HabitLog(), today, Tap.ADD))
+    }
+
+    @Test
+    fun aQuitHabitSurvivesOrRelapses() {
+        val h = habit().copy(kind = Kind.QUIT)
+        val survived = HabitLog(setOf(today))
+        val relapsed = HabitLog(slips = setOf(today))
+        assertEquals(Tap.SLIP, relapseTapFor(HabitLog(), today))
+        assertEquals(Tap.SLIP, relapseTapFor(survived, today))
+        assertEquals(Tap.CLEAR, relapseTapFor(relapsed, today))
+        val entry = afterTap(h, survived, today, Tap.SLIP)!!
+        assertEquals(DayEntry(done = false, slip = true), entry)
+        assertTrue(!entry.isEmpty)
+        // A day in the week goes round: survived, relapsed, empty.
+        assertEquals(Tap.DONE, dayTapFor(h, HabitLog(), today))
+        assertEquals(Tap.SLIP, dayTapFor(h, survived, today))
+        assertEquals(Tap.CLEAR, dayTapFor(h, relapsed, today))
+        // Only a quit habit can relapse.
+        assertNull(afterTap(habit(), HabitLog(), today, Tap.SLIP))
+    }
+
+    @Test
+    fun typedAmountsAreReadLikeInTheApp() {
+        assertEquals(2.5, parseAmount("2.5")!!, 0.0)
+        assertEquals(2.5, parseAmount(" 2,5")!!, 0.0)
+        assertEquals(1000.0, parseAmount("1,000")!!, 0.0)
+        for (bad in listOf("", "0", ".", "1.2.3", "99999999")) assertNull(parseAmount(bad))
     }
 
     @Test

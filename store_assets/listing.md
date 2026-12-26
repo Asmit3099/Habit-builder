@@ -16,7 +16,8 @@ TODAY AT A GLANCE
 
 HABITS THAT STICK
 • Build a habit, quit one, or measure it in minutes, pages, km, glasses or your own unit
-• One tap ticks a habit or adds an amount (satisfying animation + gentle haptics)
+• One tap ticks a habit (satisfying animation + gentle haptics)
+• Quitting something? Mark each day as survived or relapsed; your best streak always stays
 • Daily, several times a day, specific weekdays, X days a week, or an amount per day or week
 • Streaks that never break on your days off or rest days, plus milestones at 3, 7, 21, 30, 100 days and more
 • Three views: this week, a grid of every day, and a table of amounts with weekly totals
@@ -56,6 +57,9 @@ MAKE IT YOURS
 
 **Screenshots (in order):** `store_assets/screenshots/1_today.png` … `6_stats.png` (1080×1920)
 **Icon:** `store_assets/play_icon_512.png` · **Feature graphic:** `store_assets/feature_graphic_1024x500.png`
+
+**Release notes for v1.3.1:**
+Quit habits now have two clear buttons, Survived and Relapsed, in the app and on every widget. Plus on a measurable habit asks how much to add, and Edit and Reset are right next to it. The app follows your phone's light or dark mode from the start.
 
 **Release notes for v1.3.0:**
 Three kinds of habits: build, quit, or measure minutes, pages, km and more, with goals per day or week. Do a habit several times a day, take rest days, and sort habits into categories. The Habits tab has three views: this week, a grid of every day, and your amounts with weekly totals. Focus minutes are added to linked habits. New home screen widget: Habit Progress.

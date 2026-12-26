@@ -154,6 +154,13 @@
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
         </activity>
+        <!-- "How much?": the plus button of a measurable habit on a widget. -->
+        <activity
+            android:name=".widget.WidgetAmountActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/WidgetAmountTheme" />
         <!-- Updates reminders after a tick on a widget. -->
         <service
             android:name=".widget.WidgetSyncService"

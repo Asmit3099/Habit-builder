@@ -105,8 +105,8 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
               if (h.isMeasure) ...[
                 FormLabel('Unit', note: _hasHistory ? 'Amounts you already logged keep their number.' : null),
                 MeasureSection(form: _form, onChanged: _changed, showProblem: _showProblem),
-                const FormLabel('Quick add', note: 'What one tap on the plus button adds.'),
-                AmountField(controller: _form.step, unit: h.unit, label: 'One tap adds'),
+                const FormLabel('Quick add', note: 'The first amount on offer when you tap the plus button.'),
+                AmountField(controller: _form.step, unit: h.unit, label: 'Quick amount'),
               ],
               if (_hasHistory && !h.isQuit)
                 Padding(

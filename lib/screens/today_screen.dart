@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
-import '../logic/habit_log.dart';
 import '../models/models.dart';
 import '../ui/common.dart';
 import '../ui/habit_controls.dart';
@@ -271,6 +270,7 @@ class _HabitRow extends StatelessWidget {
     final e = state.entryOn(habit, day);
     final done = e.done;
     final s = state.streakFor(habit);
+    final quit = habit.isQuit;
     final color = habitColor(context, habit.color);
     final t = Theme.of(context);
     final scheme = t.colorScheme;
@@ -281,23 +281,20 @@ class _HabitRow extends StatelessWidget {
                 ? 'Best ${s.best}${s.unit}. Start a new run today'
                 : 'Start your streak today');
     final onOpen = enabled ? () => showHabitDay(context, habit, day) : null;
-    // The second thing people do with this habit, else just its icon.
-    final trailing = enabled && habit.isMeasure
+    final icon = Padding(
+      padding: const EdgeInsets.all(12),
+      child: Icon(habitIcon(habit.icon), color: color),
+    );
+    // Once there is an amount it can be changed or taken back here.
+    final trailing = enabled && habit.isMeasure && (e.amount ?? 0) > 0
         ? IconButton(
-            tooltip: 'Enter an amount for ${habit.name}',
+            tooltip: 'Edit or reset ${habit.name}',
             icon: Icon(Icons.edit_outlined, color: color),
             onPressed: onOpen,
           )
-        : enabled && habit.isQuit && e.mark != DayMark.slip
-            ? IconButton(
-                tooltip: 'I slipped: ${habit.name}',
-                icon: Icon(Icons.close_rounded, color: scheme.onSurfaceVariant),
-                onPressed: () => markSlip(context, habit, day),
-              )
-            : Padding(
-                padding: const EdgeInsets.all(12),
-                child: Icon(habitIcon(habit.icon), color: color),
-              );
+        : quit
+            ? const SizedBox(width: 8)
+            : icon;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: AnimatedContainer(
@@ -316,29 +313,42 @@ class _HabitRow extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: 60),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
-                child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    HabitButton(habit: habit, day: day, enabled: enabled, onLongPress: onOpen),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(habit.name,
-                              style: t.textTheme.bodyLarge?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: done ? scheme.onSurfaceVariant : null,
-                              )),
-                          if (text != null)
-                            Text(text, style: t.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                    Row(
+                      children: [
+                        if (quit)
+                          icon
+                        else
+                          HabitButton(habit: habit, day: day, enabled: enabled, onLongPress: onOpen),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(habit.name,
+                                  style: t.textTheme.bodyLarge?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: done ? scheme.onSurfaceVariant : null,
+                                  )),
+                              if (text != null)
+                                Text(text, style: t.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                            ],
+                          ),
+                        ),
+                        if (s.current > 0) ...[
+                          const SizedBox(width: 8),
+                          StreakChip(count: s.current, unit: s.unit),
                         ],
-                      ),
+                        trailing,
+                      ],
                     ),
-                    if (s.current > 0) ...[
-                      const SizedBox(width: 8),
-                      StreakChip(count: s.current, unit: s.unit),
-                    ],
-                    trailing,
+                    if (quit)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+                        child: QuitButtons(habit: habit, day: day, enabled: enabled),
+                      ),
                   ],
                 ),
               ),
@@ -545,7 +555,7 @@ class _NewLookCard extends StatelessWidget {
               ),
             ]),
             const SizedBox(height: 6),
-            const Text('A dark look that lets your habit colours stand out. '
+            const Text('A calm look that lets your habit colours stand out, in light and dark. '
                 'There are more themes in Settings.'),
             const SizedBox(height: 4),
             OverflowBar(

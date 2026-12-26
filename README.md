@@ -47,10 +47,10 @@ The bundle is written to `build/app/outputs/bundle/release/app-release.aab`.
 | Kind | A day counts when | Logging |
 |---|---|---|
 | Build | It is ticked, or done the chosen number of times | One tap, or one tap for each time |
-| Quit | It is marked "stayed away" | One tap; a slip ends the streak, the best streak stays |
-| Measurable | The daily goal is reached; without a daily goal, any amount | One tap adds the quick amount; the exact amount in the day sheet |
+| Quit | It is marked "Survived" (shield) | Two buttons: Survived, or Relapsed (cross), which ends the streak; the best streak stays |
+| Measurable | The daily goal is reached; without a daily goal, any amount | Plus asks how much to add; Edit and Reset are next to it |
 
-- `habit_log.done = 1` always means "this day counts". `value` holds the amount or number of times, `state` holds `rest` or `slip`.
+- `habit_log.done = 1` always means "this day counts". `value` holds the amount or number of times, `state` holds `rest` or `slip` (shown as "Relapsed").
 - Every change goes through `AppState.setDay`. Days keep what they earned: a new goal applies from today on.
 - Weekly goals (X days a week, or an amount a week) have streaks in weeks. Rest days are passed over and never break a streak.
 - Units are in `lib/logic/units.dart`. Focus sessions add their minutes to linked habits measured in min, hr or sec.
@@ -60,7 +60,7 @@ The bundle is written to `build/app/outputs/bundle/release/app-release.aab`.
 ## Colour themes
 
 - Themes live in `lib/ui/palettes.dart`. To add one, add an `AppPalette` with a page, a card and two accents. `test/palettes_test.dart` fails if any text in it is hard to read.
-- New installs start on Green & Black in dark mode. Installs from 1.1.1 and older keep their wallpaper colours and see a one-time card on Today.
+- New installs start on Green & Black and follow the phone's light or dark mode. Installs from 1.1.1 and older keep their wallpaper colours and see a one-time card on Today.
 - The choice is saved in the `meta` table (`palette`, `pureBlack`, `themeMode`), so backups include it.
 - Habits store one of the `habitColors` values. `displayColor` adjusts it for a dark or light card; the stored value never changes.
 - Home screen widgets don't follow the chosen theme. They use the wallpaper's colours on Android 12 and newer.
@@ -72,10 +72,10 @@ The bundle is written to `build/app/outputs/bundle/release/app-release.aab`.
 | Today Timeline | Today's habits, to-dos and chores in time order | All three |
 | All Habits | Every habit with streak and this week | Today |
 | Habit Card | One habit: streak (or today's amount) and a heat grid of past weeks | Today |
-| Habit Week | One habit: this week's seven days | Any of the last 7 days; amounts only today |
+| Habit Week | One habit: this week's seven days | Any of the last 7 days |
 | Habit Progress | One habit: a ring that fills up to its goal | Today |
 
-- The button ticks, counts one more, or adds the quick amount, depending on the kind of habit. Slips, rest days and exact amounts are set in the app.
+- The button ticks, or counts one more. A quit habit has a shield (survived) and a cross (relapsed) instead; a day in Habit Week goes from survived to relapsed to empty. For a measurable habit, plus opens a small window (`WidgetAmountActivity`) that asks how much and can change or reset the day. Rest days are set in the app.
 
 - Widgets are native Kotlin and read `habit_builder.db` directly (`WidgetStore.kt`), so they work and roll over at midnight without the app running. **When a table or column changes, update `WidgetStore.kt` too**, and let it cope with a missing column: after an app update, widgets draw before the app was opened and has upgraded the database.
 - `WidgetLogic.kt` repeats the streak, due-today, amount and weekly-reset rules from `lib/logic/`. Change both together; `WidgetLogicTest.kt` covers the same cases as `test/logic_test.dart`.

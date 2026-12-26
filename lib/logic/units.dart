@@ -9,7 +9,7 @@ class HabitUnit {
 
   final String id;
 
-  /// What one tap adds until the user picks another amount.
+  /// The first amount on offer until the user picks another amount.
   final double step;
 
   /// The word for exactly 1.

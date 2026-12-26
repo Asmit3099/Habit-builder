@@ -140,6 +140,15 @@ Format: **Problem** → **Fix** → **Avoid next time**
 - **Problem:** in a row of days, "23" could be the 23rd or 23 minutes. The tests couldn't notice; a screenshot with real-looking data did.
 - **Fix/Avoid:** days without an amount show a dash for habits that show amounts. Look at every new view once with a year of mixed data.
 
+### 36. A quick tap that guesses, and answers that are hard to see (1.3.0)
+- **Problem:** plus on a measurable habit added a fixed amount without asking, the way back was only in a day sheet, and "I slipped" was a small grey cross. All tests passed; the first person to use it on a phone was lost.
+- **Fix:** plus asks "How much?", Edit and Reset stand next to it, and a quit habit has two equal buttons, Survived (shield) and Relapsed (cross), in the app and on every widget.
+- **Avoid:** when a tap could mean more than one thing, ask. Show every answer with the same weight, and put the way back next to the button that changed something.
+
+### 37. A default that was written down can't be changed later
+- **Problem:** onboarding saved `themeMode = dark` although nobody had chosen it, so changing the default to "follow the phone" doesn't reach those installs.
+- **Fix/Avoid:** save a setting only when the user chooses it.
+
 ## Installing on phones
 
 ### 23. "App not installed as package conflicts with an existing package"

@@ -46,7 +46,7 @@ class Habit {
   /// Measure only.
   TargetPeriod targetPeriod;
 
-  /// Measure only: what one tap adds. Null for the unit's own default.
+  /// Measure only: the first amount on offer. Null for the unit's own default.
   double? step;
   int? categoryId;
   ScheduleType scheduleType;
@@ -65,7 +65,7 @@ class Habit {
   /// Done several times a day: each tap adds one.
   bool get isCounted => timesPerDay > 1;
 
-  /// What one tap adds to a measurable habit.
+  /// The first amount on offer when adding to a measurable habit.
   double get quickAdd => step ?? defaultStep(unit);
 
   /// An amount to reach over the week, on any days.
