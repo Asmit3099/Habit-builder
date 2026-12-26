@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../ui/common.dart';
 import 'chores_screen.dart';
 import 'home_actions.dart';
 import 'todos_screen.dart';
@@ -33,6 +34,7 @@ class _TasksScreenState extends State<TasksScreen> with SingleTickerProviderStat
         actions: homeActions(context),
         bottom: TabBar(
           controller: _tabs,
+          textScaler: tabTextScaler(context),
           tabs: [
             // Shrinks instead of being cut off at large text sizes.
             for (final name in const ['To-dos', 'Weekly chores'])

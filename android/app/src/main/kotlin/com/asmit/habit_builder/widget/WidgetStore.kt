@@ -55,17 +55,44 @@ class WidgetStore private constructor(private val db: SQLiteDatabase) : Closeabl
         timesPerWeek = c.int("timesPerWeek"),
         reminderTime = c.intOrNull("reminderTime"),
         createdAt = c.text("createdAt").toDateOrNull() ?: today,
+        // Added in schema 2. After an update, widgets draw before the app was
+        // opened and has added them, so they may be missing here.
+        kind = when (c.optional("type", Cursor::getString)) {
+            "quit" -> Kind.QUIT
+            "measure" -> Kind.MEASURE
+            else -> Kind.BUILD
+        },
+        unit = c.optional("unit", Cursor::getString),
+        target = c.optional("target", Cursor::getDouble),
+        targetPerWeek = c.optional("targetPeriod", Cursor::getString) == "week",
+        step = c.optional("step", Cursor::getDouble),
     )
 
-    fun doneDates(habitId: Int): Set<LocalDate> =
-        db.rawQuery("SELECT date FROM habit_log WHERE done = 1 AND habitId = ?", arrayOf("$habitId"))
-            .useRows { it.getString(0).toDateOrNull() }.filterNotNull().toSet()
+    fun log(habitId: Int): HabitLog =
+        logs("SELECT * FROM habit_log WHERE habitId = ?", arrayOf("$habitId"))[habitId] ?: HabitLog()
 
-    fun allDoneDates(): Map<Int, Set<LocalDate>> =
-        db.rawQuery("SELECT habitId, date FROM habit_log WHERE done = 1", null)
-            .useRows { it.getInt(0) to it.getString(1).toDateOrNull() }
-            .groupBy({ it.first }, { it.second })
-            .mapValues { (_, dates) -> dates.filterNotNull().toSet() }
+    fun allLogs(): Map<Int, HabitLog> = logs("SELECT * FROM habit_log", null)
+
+    private fun logs(sql: String, args: Array<String>?): Map<Int, HabitLog> {
+        class Days {
+            val done = mutableSetOf<LocalDate>()
+            val amounts = mutableMapOf<LocalDate, Double>()
+            val rest = mutableSetOf<LocalDate>()
+            val slips = mutableSetOf<LocalDate>()
+        }
+        val habits = mutableMapOf<Int, Days>()
+        db.rawQuery(sql, args).useRows { c ->
+            val day = c.text("date").toDateOrNull() ?: return@useRows
+            val days = habits.getOrPut(c.int("habitId"), ::Days)
+            if (c.int("done") == 1) days.done += day
+            c.optional("value", Cursor::getDouble)?.let { days.amounts[day] = it }
+            when (c.optional("state", Cursor::getString)) {
+                "rest" -> days.rest += day
+                "slip" -> days.slips += day
+            }
+        }
+        return habits.mapValues { (_, d) -> HabitLog(d.done, d.amounts, d.rest, d.slips) }
+    }
 
     /** Minutes of focus sessions linked to a habit since [from]. */
     fun focusMinutes(habitId: Int, from: LocalDate): Int =
@@ -115,18 +142,22 @@ class WidgetStore private constructor(private val db: SQLiteDatabase) : Closeabl
 
     // ------------------------------------------------------------- writes
 
-    fun setHabitDone(habitId: Int, day: LocalDate, done: Boolean) {
-        if (habit(habitId) == null || !canTickOn(day, today)) return
-        if (done) {
-            val row = ContentValues().apply {
-                put("habitId", habitId)
-                put("date", "$day")
-                put("done", 1)
-            }
-            db.insertWithOnConflict("habit_log", null, row, SQLiteDatabase.CONFLICT_REPLACE)
-        } else {
+    fun tapHabit(habitId: Int, day: LocalDate, tap: Tap) {
+        val habit = habit(habitId) ?: return
+        if (!canTickOn(day, today)) return
+        val entry = afterTap(habit, log(habitId), day, tap) ?: return
+        if (entry.isEmpty) {
             db.delete("habit_log", "habitId = ? AND date = ?", arrayOf("$habitId", "$day"))
+            return
         }
+        val row = ContentValues().apply {
+            put("habitId", habitId)
+            put("date", "$day")
+            put("done", if (entry.done) 1 else 0)
+            // Only habits from schema 2 have amounts, so the column exists.
+            if (entry.amount != null) put("value", entry.amount)
+        }
+        db.insertWithOnConflict("habit_log", null, row, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     fun setTaskDone(taskId: Int, done: Boolean) {
@@ -196,6 +227,10 @@ private fun Cursor.text(name: String) = getString(getColumnIndexOrThrow(name)) ?
 private fun Cursor.textOrNull(name: String): String? = getString(getColumnIndexOrThrow(name))
 private fun Cursor.intOrNull(name: String): Int? =
     getColumnIndexOrThrow(name).let { if (isNull(it)) null else getInt(it) }
+
+/** Null for an empty value and for a column this database doesn't have yet. */
+private fun <T> Cursor.optional(name: String, read: Cursor.(Int) -> T): T? =
+    getColumnIndex(name).let { if (it < 0 || isNull(it)) null else read(it) }
 
 private fun String.toDateOrNull(): LocalDate? =
     try {

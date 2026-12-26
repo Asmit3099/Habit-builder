@@ -12,11 +12,12 @@ class AppDatabase {
 
   final Database db;
 
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
   static const String fileName = 'habit_builder.db';
 
   /// Tables in dependency order (used by export/import).
   static const List<String> tables = [
+    'category',
     'habit',
     'habit_log',
     'task',
@@ -39,18 +40,20 @@ class AppDatabase {
           batch.execute(stmt);
         }
         await batch.commit(noResult: true);
+        // sqflite doesn't call onUpgrade for a new database.
+        await _migrate(db, 1, version);
       },
-      onUpgrade: (db, oldVersion, newVersion) async {
-        for (var v = oldVersion + 1; v <= newVersion; v++) {
-          final steps = _migrations[v];
-          if (steps == null) continue;
-          for (final stmt in steps) {
-            await db.execute(stmt);
-          }
-        }
-      },
+      onUpgrade: _migrate,
     );
     return AppDatabase._(db);
+  }
+
+  static Future<void> _migrate(Database db, int oldVersion, int newVersion) async {
+    for (var v = oldVersion + 1; v <= newVersion; v++) {
+      for (final stmt in _migrations[v] ?? const <String>[]) {
+        await db.execute(stmt);
+      }
+    }
   }
 
   static const List<String> _createV1 = [
@@ -121,5 +124,29 @@ class AppDatabase {
   ];
 
   /// version -> statements that upgrade from (version - 1).
-  static const Map<int, List<String>> _migrations = {};
+  ///
+  /// `habit_log.done = 1` always means "this day counts for the streak". Days
+  /// off, slips and amounts below the goal are rows with `done = 0`.
+  static const Map<int, List<String>> _migrations = {
+    2: [
+      // build | quit | measure
+      "ALTER TABLE habit ADD COLUMN type TEXT NOT NULL DEFAULT 'build'",
+      'ALTER TABLE habit ADD COLUMN unit TEXT',
+      'ALTER TABLE habit ADD COLUMN target REAL',
+      // day | week
+      "ALTER TABLE habit ADD COLUMN targetPeriod TEXT NOT NULL DEFAULT 'day'",
+      'ALTER TABLE habit ADD COLUMN step REAL',
+      'ALTER TABLE habit ADD COLUMN categoryId INTEGER',
+      // The amount, or how many times.
+      'ALTER TABLE habit_log ADD COLUMN value REAL',
+      // null | rest | slip
+      'ALTER TABLE habit_log ADD COLUMN state TEXT',
+      '''CREATE TABLE category (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        icon TEXT NOT NULL,
+        sortOrder INTEGER NOT NULL DEFAULT 0
+      )''',
+    ],
+  };
 }

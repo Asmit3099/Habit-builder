@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:habit_builder/logic/units.dart';
 import 'package:habit_builder/services/native_bridge.dart';
 import 'package:habit_builder/ui/common.dart';
 import 'package:habit_builder/ui/palettes.dart';
@@ -31,6 +32,15 @@ void main() {
         int.parse(m[1]!, radix: 16): int.parse(m[2]!, radix: 16),
     };
     expect(colors, shownInLight);
+  });
+
+  test('widgets know the same units as the app', () {
+    final source = File('$_kotlin/WidgetLogic.kt').readAsStringSync();
+    final units = [
+      for (final m in RegExp(r'HabitUnit\("(\w+)", ([\d.]+)(?:, "(\w+)")?\)').allMatches(source))
+        (m[1]!, double.parse(m[2]!), m[3]),
+    ];
+    expect(units, [for (final u in habitUnits) (u.id, u.step, u.one)]);
   });
 
   test('every widget exists on both sides and has a preview image', () {

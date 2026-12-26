@@ -43,6 +43,8 @@ object WidgetIcons {
         "clean" to 0xef56,
         "pets" to 0xf285,
         "language" to 0xe67b,
+        "chart" to 0xf5a9,
+        "block" to 0xe0e1,
         "task" to 0xe646,
         "chore" to 0xef56,
     )

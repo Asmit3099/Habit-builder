@@ -14,6 +14,7 @@ enum class WidgetKind(
 ) {
     CARD("card", HabitCardWidget::class.java, true),
     WEEK("week", HabitWeekWidget::class.java, true),
+    PROGRESS("progress", HabitProgressWidget::class.java, true),
     LIST("list", HabitListWidget::class.java, false),
     TODAY("today", TodayTimelineWidget::class.java, false),
 }
@@ -40,10 +41,11 @@ abstract class HabitWidgetProvider(private val kind: WidgetKind) : AppWidgetProv
 
 class HabitCardWidget : HabitWidgetProvider(WidgetKind.CARD)
 class HabitWeekWidget : HabitWidgetProvider(WidgetKind.WEEK)
+class HabitProgressWidget : HabitWidgetProvider(WidgetKind.PROGRESS)
 class HabitListWidget : HabitWidgetProvider(WidgetKind.LIST)
 class TodayTimelineWidget : HabitWidgetProvider(WidgetKind.TODAY)
 
-/** Remembers which habit each Habit Card and Habit Week widget shows. */
+/** Remembers which habit each widget for one habit shows. */
 object WidgetPrefs {
     private fun prefs(context: Context) = context.getSharedPreferences("home_widgets", Context.MODE_PRIVATE)
 

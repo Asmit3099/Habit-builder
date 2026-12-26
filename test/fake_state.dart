@@ -1,12 +1,60 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_builder/data/app_state.dart';
 import 'package:habit_builder/data/database.dart';
+import 'package:habit_builder/logic/habit_log.dart';
 import 'package:habit_builder/models/models.dart';
+import 'package:habit_builder/services/focus_timer.dart';
+import 'package:habit_builder/services/timer_state.dart';
+import 'package:habit_builder/ui/theme.dart';
 import 'package:habit_builder/utils/dates.dart';
+import 'package:provider/provider.dart';
 import 'package:sqflite/sqflite.dart';
+
+const smallPhone = Size(320, 640);
+const phone = Size(412, 915);
+
+/// One screen in the app's own theme, on a phone with system bars.
+Future<void> showScreen(
+  WidgetTester tester,
+  AppState state,
+  Widget screen, {
+  Size size = phone,
+  double textScale = 1,
+  bool still = false,
+  EdgeInsets bars = const EdgeInsets.only(top: 24, bottom: 48),
+}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  addTearDown(tester.view.reset);
+  final timer = FocusTimerController(state)..state = TimerState(mode: TimerMode.pomodoro, durationSec: 1500);
+  final (light, dark) = appThemes(paletteId: state.paletteId, pureBlack: state.pureBlack);
+  await tester.pumpWidget(MultiProvider(
+    providers: [
+      ChangeNotifierProvider.value(value: state),
+      ChangeNotifierProvider.value(value: timer),
+    ],
+    child: MaterialApp(
+      theme: light,
+      darkTheme: dark,
+      themeMode: state.themeMode,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(textScale),
+          disableAnimations: still,
+          padding: bars,
+          viewPadding: bars,
+        ),
+        child: child!,
+      ),
+      home: screen,
+    ),
+  ));
+  await tester.pumpAndSettle();
+}
 
 /// The test font draws every letter as a full square. Android's own font shows
 /// what really fits.
@@ -99,9 +147,39 @@ Future<AppState> busyState() async {
     Habit(id: 2, name: 'Read ten pages of a really long book', icon: 'book', color: 0xFF5E35B1, createdAt: created),
     Habit(id: 3, name: 'Run', icon: 'run', color: 0xFFFDD835, createdAt: created),
     Habit(id: 4, name: 'Old habit', icon: 'code', color: 0xFFA48FFF, createdAt: created, archived: true),
+    Habit(id: 5, name: 'No phone in bed', icon: 'block', color: 0xFFF8777D, createdAt: created, type: HabitType.quit, categoryId: 1),
+    Habit(id: 6, name: 'Reading', icon: 'chart', color: 0xFF75B1FF, createdAt: created, type: HabitType.measure, unit: 'min', target: 30, categoryId: 2),
+    Habit(
+        id: 7,
+        name: 'Run for the half marathon',
+        icon: 'run',
+        color: 0xFF63D471,
+        createdAt: created,
+        type: HabitType.measure,
+        unit: 'km',
+        target: 20,
+        targetPeriod: TargetPeriod.week),
+    Habit(id: 8, name: 'Stretch', icon: 'heart', color: 0xFFFF9F43, createdAt: created, target: 3, categoryId: 2),
+    Habit(id: 9, name: 'Money put aside', icon: 'star', color: 0xFF26A69A, createdAt: created, type: HabitType.measure, unit: 'money'),
   ];
-  s.habitDone[1] = {for (var i = 0; i < 40; i++) day(-i)};
-  s.habitDone[2] = {for (var i = 1; i < 9; i++) day(-i)};
+  s.categories = [
+    HabitCategory(id: 1, name: 'Evening', icon: 'evening'),
+    HabitCategory(id: 2, name: 'Self-improvement', icon: 'custom', sortOrder: 1),
+  ];
+  s.logs[1] = HabitLog(done: {for (var i = 0; i < 40; i++) day(-i)});
+  s.logs[2] = HabitLog(done: {for (var i = 1; i < 9; i++) day(-i)});
+  s.logs[5] = HabitLog(done: {for (var i = 1; i < 30; i++) if (i != 9) day(-i)}, slips: {day(-9)});
+  s.logs[6] = HabitLog(
+    done: {for (var i = 1; i < 50; i += 2) day(-i)},
+    amounts: {for (var i = 1; i < 50; i++) day(-i): i.isOdd ? 45 : 12.5, day(0): 15},
+    rest: {day(-51)},
+  );
+  s.logs[7] = HabitLog(
+    done: {for (var i = 0; i < 50; i += 3) day(-i)},
+    amounts: {for (var i = 0; i < 50; i += 3) day(-i): 7.25},
+  );
+  s.logs[8] = HabitLog(done: {day(-1)}, amounts: {day(-1): 3, day(0): 1}, rest: {day(-2)});
+  s.logs[9] = HabitLog(done: {day(-1), day(-20)}, amounts: {day(-1): 12500, day(-20): 250});
   s.tasks = [
     TaskItem(id: 1, title: 'Send the signed rental papers to the office', dueDate: day(-2), createdAt: created),
     TaskItem(id: 2, title: 'Call home', dueDate: day(0), dueTime: 18 * 60, reminderTime: 17 * 60, createdAt: created),

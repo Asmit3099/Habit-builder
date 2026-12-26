@@ -5,7 +5,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../data/app_state.dart';
-import '../models/models.dart' show ScheduleType;
+import '../models/models.dart' show Habit, ScheduleType;
 import '../utils/dates.dart';
 
 /// Local reminders. Scheduled notifications survive reboots and app updates
@@ -131,6 +131,12 @@ class NotificationService {
     return t;
   }
 
+  static String _reminderText(Habit h) {
+    if (h.isQuit) return 'Did you stay away from it today? Tap to mark the day.';
+    if (h.isMeasure) return 'Time for "${h.name}". Tap to add an amount.';
+    return 'Time for "${h.name}". Tap to tick it off.';
+  }
+
   /// Cancels and reschedules every reminder from the current data.
   static Future<void> syncAll(AppState s) async {
     if (!_initialized) return;
@@ -145,7 +151,7 @@ class NotificationService {
       for (final h in s.activeHabits) {
         final time = h.reminderTime;
         if (time == null || h.id == null) continue;
-        final body = 'Time for "${h.name}". Tap to tick it off.';
+        final body = _reminderText(h);
         if (h.scheduleType == ScheduleType.weekdays) {
           for (var wd = 1; wd <= 7; wd++) {
             if (!hasWeekday(h.weekdays, wd)) continue;

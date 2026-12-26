@@ -4,6 +4,8 @@
     <string name="widget_card_description">One habit: tick it off and see your last weeks at a glance</string>
     <string name="widget_week_name">Habit Week</string>
     <string name="widget_week_description">This week for one habit. Tap a day to fix a missed tick</string>
+    <string name="widget_progress_name">Habit Progress</string>
+    <string name="widget_progress_description">One habit: a ring that fills up to your goal, and a button to add to it</string>
     <string name="widget_list_name">All Habits</string>
     <string name="widget_list_description">Every habit with its streak, this week and a tick button</string>
     <string name="widget_today_name">Today Timeline</string>
@@ -25,6 +27,26 @@
     <string name="widget_next">Next · %1$s</string>
     <string name="widget_mark_done">Mark %1$s done</string>
     <string name="widget_mark_undone">%1$s is done. Tap to undo</string>
+    <string name="widget_add">Add %1$s to %2$s</string>
+    <string name="widget_add_one">Add one to %1$s</string>
+    <string name="widget_take_back">%1$s is done. Tap to take one back</string>
+    <string name="widget_slipped">%1$s, slipped. Tap to undo</string>
+    <string name="widget_resting">%1$s, rest day. Tap to mark it done</string>
+    <string name="widget_rest_day">Rest day</string>
+    <string name="widget_slipped_today">Slipped today</string>
+    <string name="widget_nothing_added">Nothing added yet</string>
+    <string name="widget_times">%1$d of %2$d times</string>
+    <string name="widget_amount_of">%1$s of %2$s</string>
+    <string name="widget_this_week">%1$s this week</string>
+    <string name="widget_of">of %1$s</string>
+    <string name="widget_times_word">%1$d times</string>
+    <string name="widget_week_line">this week</string>
+    <string name="widget_today_line">%1$s today</string>
+    <string name="widget_two_lines">%1$s\n%2$s</string>
+    <plurals name="widget_days_word">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="widget_streak_days">%1$d day streak</string>
     <string name="widget_streak_weeks">%1$d week streak</string>
 

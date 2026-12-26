@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_builder/app.dart';
 import 'package:habit_builder/data/app_state.dart';
 import 'package:habit_builder/models/models.dart';
+import 'package:habit_builder/screens/habit_create_screen.dart';
+import 'package:habit_builder/screens/habit_day_sheet.dart';
 import 'package:habit_builder/screens/habit_detail_screen.dart';
 import 'package:habit_builder/screens/habit_edit_screen.dart';
 import 'package:habit_builder/screens/home_shell.dart';
@@ -15,51 +17,9 @@ import 'package:habit_builder/screens/timer_screen.dart';
 import 'package:habit_builder/services/focus_timer.dart';
 import 'package:habit_builder/services/timer_state.dart';
 import 'package:habit_builder/ui/palettes.dart';
-import 'package:habit_builder/ui/theme.dart';
 import 'package:provider/provider.dart';
 
 import 'fake_state.dart';
-
-const _small = Size(320, 640);
-const _phone = Size(412, 915);
-
-Future<void> _show(
-  WidgetTester tester,
-  AppState state,
-  Widget screen, {
-  Size size = _phone,
-  double textScale = 1,
-  bool still = false,
-  EdgeInsets bars = const EdgeInsets.only(top: 24, bottom: 48),
-}) async {
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = size;
-  addTearDown(tester.view.reset);
-  final timer = FocusTimerController(state)..state = TimerState(mode: TimerMode.pomodoro, durationSec: 1500);
-  final (light, dark) = appThemes(paletteId: state.paletteId, pureBlack: state.pureBlack);
-  await tester.pumpWidget(MultiProvider(
-    providers: [
-      ChangeNotifierProvider.value(value: state),
-      ChangeNotifierProvider.value(value: timer),
-    ],
-    child: MaterialApp(
-      theme: light,
-      darkTheme: dark,
-      themeMode: state.themeMode,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(textScale),
-          disableAnimations: still,
-          padding: bars,
-          viewPadding: bars,
-        ),
-        child: child!,
-      ),
-      home: screen,
-    ),
-  ));
-  await tester.pumpAndSettle();
-}
 
 Finder _tab(String name) => find.bySemanticsLabel(RegExp('^$name\nTab'));
 
@@ -112,7 +72,7 @@ void main() {
 
   group('tab bar', () {
     testWidgets('opens every tab, and the add button follows it', (tester) async {
-      await _show(tester, await busyState(), const HomeShell());
+      await showScreen(tester, await busyState(), const HomeShell());
       expect(tester.getSemantics(_tab('Today')), isSemantics(isButton: true, isSelected: true));
       expect(find.bySemanticsLabel('Add'), findsOneWidget);
 
@@ -135,7 +95,7 @@ void main() {
     });
 
     testWidgets('stats and settings open from every tab', (tester) async {
-      await _show(tester, await busyState(), const HomeShell());
+      await showScreen(tester, await busyState(), const HomeShell());
       for (final tab in ['Today', 'Habits', 'Tasks']) {
         for (final (button, title) in [('Stats', 'Best streaks'), ('Settings', 'Appearance')]) {
           await tester.tap(_tab(tab));
@@ -152,7 +112,7 @@ void main() {
 
     testWidgets('targets are at least 48 and stay on a small screen', (tester) async {
       for (final scale in [1.0, 2.0]) {
-        await _show(tester, await busyState(), const HomeShell(), size: _small, textScale: scale);
+        await showScreen(tester, await busyState(), const HomeShell(), size: smallPhone, textScale: scale);
         for (final tab in ['Today', 'Habits', 'Tasks']) {
           await tester.tap(_tab(tab));
           await tester.pumpAndSettle();
@@ -166,7 +126,7 @@ void main() {
     });
 
     testWidgets('the last row can be scrolled clear of the bar', (tester) async {
-      await _show(tester, await busyState(), const HomeShell(), size: _small);
+      await showScreen(tester, await busyState(), const HomeShell(), size: smallPhone);
       await tester.drag(find.byType(ListView).first, const Offset(0, -3000));
       await tester.pumpAndSettle();
       final bar = tester.getRect(_tab('Today'));
@@ -174,7 +134,7 @@ void main() {
     });
 
     testWidgets('switches at once when animations are off', (tester) async {
-      await _show(tester, await busyState(), const HomeShell(), still: true);
+      await showScreen(tester, await busyState(), const HomeShell(), still: true);
       await tester.tap(_tab('Habits'));
       await tester.pump();
       await tester.pump();
@@ -184,7 +144,7 @@ void main() {
 
   testWidgets('system bar icons match the theme, not the phone', (tester) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = _phone;
+    tester.view.physicalSize = phone;
     tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
     addTearDown(tester.view.reset);
     final s = await busyState();
@@ -207,7 +167,7 @@ void main() {
   testWidgets('the new look card is shown once and applies the theme', (tester) async {
     final s = await busyState();
     await s.setMeta('palette', null);
-    await _show(tester, s, const HomeShell());
+    await showScreen(tester, s, const HomeShell());
     await tester.tap(find.text('Try it'));
     await tester.pumpAndSettle();
     expect(find.text('Try it'), findsNothing);
@@ -216,7 +176,7 @@ void main() {
 
   testWidgets('the theme page changes palette, mode and pure black', (tester) async {
     final s = await busyState();
-    await _show(tester, s, const ThemeScreen());
+    await showScreen(tester, s, const ThemeScreen());
     for (final p in appPalettes) {
       await tester.ensureVisible(find.bySemanticsLabel('${p.name} theme'));
       await tester.tap(find.bySemanticsLabel('${p.name} theme'));
@@ -235,21 +195,23 @@ void main() {
 
   // Any overflow or layout error fails these.
   group('every screen fits', () {
-    final screens = <String, Widget Function()>{
-      'theme': () => const ThemeScreen(),
-      'settings': () => const SettingsScreen(),
-      'stats': () => const StatsScreen(),
-      'timer': () => const TimerScreen(),
-      'habit': () => const HabitDetailScreen(habitId: 1),
-      'edit habit': () => const HabitEditScreen(),
-      'onboarding': () => const OnboardingScreen(),
+    final screens = <String, Widget Function(AppState)>{
+      'theme': (_) => const ThemeScreen(),
+      'settings': (_) => const SettingsScreen(),
+      'stats': (_) => const StatsScreen(),
+      'timer': (_) => const TimerScreen(),
+      for (final (id, kind) in [(1, 'tick'), (5, 'quit'), (6, 'amount'), (7, 'weekly amount'), (8, 'counted')]) ...{
+        '$kind habit': (_) => HabitDetailScreen(habitId: id),
+        'edit $kind habit': (s) => HabitEditScreen(habit: s.habitById(id)!),
+      },
+      'onboarding': (_) => const OnboardingScreen(),
     };
     for (final (id, mode) in [
       (defaultPaletteId, ThemeMode.dark),
       ('teal', ThemeMode.light),
       (wallpaperPaletteId, ThemeMode.dark),
     ]) {
-      for (final (size, scale) in [(_small, 1.0), (_small, 2.0), (_phone, 1.0), (_phone, 2.0)]) {
+      for (final (size, scale) in [(smallPhone, 1.0), (smallPhone, 2.0), (phone, 1.0), (phone, 2.0)]) {
         final name = '$id ${mode.name}, ${size.width.round()} wide, text ${(scale * 100).round()}%';
         Future<AppState> state() async {
           final s = await busyState();
@@ -259,20 +221,61 @@ void main() {
         }
 
         testWidgets('tabs: $name', (tester) async {
-          await _show(tester, await state(), const HomeShell(), size: size, textScale: scale);
-          for (final tab in ['Habits', 'Tasks']) {
-            await tester.tap(_tab(tab));
+          await showScreen(tester, await state(), const HomeShell(), size: size, textScale: scale);
+          await tester.tap(_tab('Habits'));
+          await tester.pumpAndSettle();
+          for (final view in ['Tick', 'Measure']) {
+            await tester.tap(find.text(view));
             await tester.pumpAndSettle();
           }
+          await tester.tap(_tab('Tasks'));
+          await tester.pumpAndSettle();
           await tester.tap(find.text('Weekly chores'));
           await tester.pumpAndSettle();
         });
 
         for (final e in screens.entries) {
           testWidgets('${e.key}: $name', (tester) async {
-            await _show(tester, await state(), e.value(), size: size, textScale: scale);
+            final s = await state();
+            await showScreen(tester, s, e.value(s), size: size, textScale: scale);
           });
         }
+
+        for (final (kind, steps) in [('Build', 4), ('Quit', 4), ('Measurable', 5)]) {
+          testWidgets('new habit, $kind: $name', (tester) async {
+            await showScreen(tester, await state(), const HabitCreateScreen(), size: size, textScale: scale);
+            await tester.ensureVisible(find.text(kind));
+            await tester.tap(find.text(kind));
+            await tester.pumpAndSettle();
+            for (var i = 1; i < steps; i++) {
+              // Once without an answer, to see the message too.
+              await tester.tap(find.text('Continue'));
+              await tester.pumpAndSettle();
+              if (find.widgetWithText(TextField, 'Name').evaluate().isNotEmpty) {
+                await tester.tap(find.text('Continue'));
+                await tester.pumpAndSettle();
+                await tester.enterText(find.byType(TextField), 'Read ten pages of a really long book');
+                await tester.pumpAndSettle();
+              } else if (find.text('Amount per day').evaluate().isNotEmpty) {
+                await tester.tap(find.text('Continue'));
+                await tester.pumpAndSettle();
+                await tester.enterText(find.byType(TextField), '30');
+              }
+            }
+            expect(find.text('Save habit'), findsOneWidget);
+          });
+        }
+
+        testWidgets('day sheets: $name', (tester) async {
+          final s = await state();
+          await showScreen(tester, s, const Scaffold(body: SizedBox.expand()), size: size, textScale: scale);
+          for (final h in s.activeHabits) {
+            showHabitDay(tester.element(find.byType(Scaffold)), h, DateTime.now());
+            await tester.pumpAndSettle();
+            Navigator.pop(tester.element(find.byType(BottomSheet)));
+            await tester.pumpAndSettle();
+          }
+        });
       }
     }
   });

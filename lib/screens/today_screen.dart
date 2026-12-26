@@ -3,14 +3,17 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
+import '../logic/habit_log.dart';
 import '../models/models.dart';
 import '../ui/common.dart';
+import '../ui/habit_controls.dart';
 import '../ui/palettes.dart';
 import '../ui/pill_nav.dart';
 import '../utils/dates.dart';
 import 'chores_screen.dart';
+import 'habit_create_screen.dart';
+import 'habit_day_sheet.dart';
 import 'habit_detail_screen.dart';
-import 'habit_edit_screen.dart';
 import 'home_actions.dart';
 import 'settings_screen.dart';
 import 'task_sheet.dart';
@@ -43,7 +46,7 @@ class _TodayScreenState extends State<TodayScreen> {
     final doneTasks = isToday ? state.todayCompletedTasks : const <TaskItem>[];
     final choreLists = isToday ? state.choreListsToday : const <ChoreList>[];
     final (done, total) = isToday ? state.todayProgress : state.habitProgressOn(day);
-    final canEdit = !day.isBefore(addDays(today, -6)) && !day.isAfter(today);
+    final canEdit = canChangeDay(day, today);
 
     final children = <Widget>[
       _Header(done: done, total: total, day: day, isToday: isToday),
@@ -83,7 +86,7 @@ class _TodayScreenState extends State<TodayScreen> {
           FilledButton.tonalIcon(
             icon: const Icon(Icons.repeat),
             label: const Text('Add a habit'),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HabitEditScreen())),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HabitCreateScreen())),
           ),
           FilledButton.tonalIcon(
             icon: const Icon(Icons.task_alt),
@@ -203,7 +206,7 @@ void showAddMenu(BuildContext context) {
               label: 'Habit',
               onTap: () {
                 Navigator.pop(ctx);
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const HabitEditScreen()));
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const HabitCreateScreen()));
               },
             ),
             const SizedBox(width: 12),
@@ -265,49 +268,80 @@ class _HabitRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.read<AppState>();
-    final done = state.isHabitDoneOn(habit, day);
+    final e = state.entryOn(habit, day);
+    final done = e.done;
     final s = state.streakFor(habit);
     final color = habitColor(context, habit.color);
-    final scheme = Theme.of(context).colorScheme;
-    final subtitle = s.current > 0
-        ? null
-        : s.best > 0
-            ? 'Best ${s.best}${s.unit}. Start a new run today'
-            : 'Start your streak today';
+    final t = Theme.of(context);
+    final scheme = t.colorScheme;
+    final text = dayText(state, habit, day) ??
+        (s.current > 0
+            ? null
+            : s.best > 0
+                ? 'Best ${s.best}${s.unit}. Start a new run today'
+                : 'Start your streak today');
+    final onOpen = enabled ? () => showHabitDay(context, habit, day) : null;
+    // The second thing people do with this habit, else just its icon.
+    final trailing = enabled && habit.isMeasure
+        ? IconButton(
+            tooltip: 'Enter an amount for ${habit.name}',
+            icon: Icon(Icons.edit_outlined, color: color),
+            onPressed: onOpen,
+          )
+        : enabled && habit.isQuit && e.mark != DayMark.slip
+            ? IconButton(
+                tooltip: 'I slipped: ${habit.name}',
+                icon: Icon(Icons.close_rounded, color: scheme.onSurfaceVariant),
+                onPressed: () => markSlip(context, habit, day),
+              )
+            : Padding(
+                padding: const EdgeInsets.all(12),
+                child: Icon(habitIcon(habit.icon), color: color),
+              );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
+        duration: motion(context, 250),
         decoration: habitCard(context, color, done: done),
         child: Material(
           type: MaterialType.transparency,
-          child: ListTile(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            contentPadding: const EdgeInsets.only(left: 4, right: 12),
-            leading: TickButton(
-              done: done,
-              color: color,
-              enabled: enabled,
-              label: done ? '${habit.name}, done. Tap to undo' : 'Mark ${habit.name} done',
-              onTap: () => state.toggleHabit(habit, day),
-            ),
-            title: Text(habit.name,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: done ? scheme.onSurfaceVariant : null,
-                )),
-            subtitle: subtitle == null ? null : Text(subtitle),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (s.current > 0) StreakChip(count: s.current, unit: s.unit),
-                const SizedBox(width: 8),
-                Icon(habitIcon(habit.icon), color: color),
-              ],
-            ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => HabitDetailScreen(habitId: habit.id!)),
+            ),
+            onLongPress: onOpen,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 60),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+                child: Row(
+                  children: [
+                    HabitButton(habit: habit, day: day, enabled: enabled, onLongPress: onOpen),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(habit.name,
+                              style: t.textTheme.bodyLarge?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: done ? scheme.onSurfaceVariant : null,
+                              )),
+                          if (text != null)
+                            Text(text, style: t.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                        ],
+                      ),
+                    ),
+                    if (s.current > 0) ...[
+                      const SizedBox(width: 8),
+                      StreakChip(count: s.current, unit: s.unit),
+                    ],
+                    trailing,
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -423,11 +457,17 @@ class _Header extends StatelessWidget {
     final focus = state.focusMinutesOn(day);
     final t = Theme.of(context);
     final left = total - done;
-    final message = total == 0
-        ? 'Nothing planned yet'
-        : left == 0
-            ? (isToday ? 'All done. Great day!' : 'All habits done')
-            : '$left left to go';
+    // After a rest day or a slip nothing is left, but not all of it is done.
+    final marked = isToday && state.habitsDueToday.any((h) => state.entryOn(h, day).mark != null);
+    final message = left > 0
+        ? '$left left to go'
+        : marked
+            ? "That's everything for today"
+            : total == 0
+                ? 'Nothing planned yet'
+                : isToday
+                    ? 'All done. Great day!'
+                    : 'All habits done';
     final pct = total == 0 ? 0 : (done * 100 / total).round();
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
