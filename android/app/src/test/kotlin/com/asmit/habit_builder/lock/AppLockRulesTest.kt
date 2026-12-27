@@ -97,6 +97,16 @@ class AppLockRulesTest {
     }
 
     @Test
+    fun theFirstLookIgnoresAnAppThatNeverLeft() {
+        // The phone was switched off with "a" open.
+        val apps = ForegroundApps()
+        assertEquals(setOf("home"), apps.first(listOf(open("a"), open("home"))))
+        assertEquals(setOf("home"), apps.after(emptyList()))
+        assertEquals(setOf("a"), ForegroundApps().first(listOf(open("home"), leave("home"), open("a"))))
+        assertEquals(emptySet<String>(), ForegroundApps().first(listOf(open("a"), leave("a"))))
+    }
+
+    @Test
     fun aCrashedAppIsForgottenWhenAnotherOpens() {
         val apps = ForegroundApps()
         apps.after(listOf(open("a"))) // Crashes: Android never says it left.

@@ -64,6 +64,9 @@ MAKE IT YOURS
 **Screenshots (in order):** `store_assets/screenshots/1_today.png` … `6_stats.png` (1080×1920)
 **Icon:** `store_assets/play_icon_512.png` · **Feature graphic:** `store_assets/feature_graphic_1024x500.png`
 
+**Release notes for v1.6.0:**
+New: app locks. Pick the apps that distract you, and they stay closed until a habit or to-do is done. Tick it on the lock page and they open for the rest of the day. Free on days off and rest days, with three 5-minute breaks a day. Find it in Settings > App locks.
+
 **Release notes for v1.5.0:**
 From now on, the app asks you to install a new version from Google Play when you open it. A running focus session is never interrupted. Also new since 1.4: a Settings page with all your reminders, categories and archived habits in one place, and the page the app opens on.
 

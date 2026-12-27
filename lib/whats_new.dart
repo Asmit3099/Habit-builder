@@ -2,6 +2,13 @@
 /// the version in pubspec.yaml (`test/settings_test.dart` checks it).
 const List<(String, List<String>)> whatsNew = [
   (
+    '1.6.0',
+    [
+      'App locks: keep the apps that distract you closed until a habit or to-do is done. Settings > App locks.',
+      'Tick the habit right on the lock page, start a focus session, or take a 5-minute break.',
+    ],
+  ),
+  (
     '1.5.0',
     [
       'Updates come through Google Play when you open the app, so everyone has the newest version. '

@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import com.asmit.habit_builder.R
@@ -109,9 +110,12 @@ class AppLockService : Service() {
         val now = System.currentTimeMillis()
         // Events can arrive a little late, so look at the last seconds again.
         // The first time, find an app that has been open for a while.
-        val from = if (lastLook == 0L || lastLook > now) now - FIRST_LOOK_MS else lastLook - OVERLAP_MS
+        // Not from before the phone started: an app open at that moment never left.
+        val first = lastLook == 0L || lastLook > now
+        val from = if (first) now - minOf(FIRST_LOOK_MS, SystemClock.elapsedRealtime()) else lastLook - OVERLAP_MS
         lastLook = now
-        val open = apps.after(events(from, now + 1))
+        val events = events(from, now + 1)
+        val open = if (first) apps.first(events) else apps.after(events)
         if (AppLockActivity.isShowing) return
         val breaks = AppLocks.breaks(this)
         val app = open.lastOrNull { it in closed && !breaks.isOpen(it, now) } ?: return

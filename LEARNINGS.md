@@ -181,6 +181,11 @@ Format: **Problem** → **Fix** → **Avoid next time**
 - **Fix:** start from an exact alarm (`setExactAndAllowWhileIdle`). When a start is refused, `AppLocks.sync` sets one for half a second later. Without the "Alarms & reminders" permission, the lock waits for the next time the app or a widget is used.
 - **Avoid:** test such starts with the app closed (`adb shell am kill`), not only from inside the app.
 
+### 45. A locked app counted as open after a restart (app locks)
+- **Problem:** the lock page appeared although the locked app was not open. The service's first look goes back 6 hours, and an app that was open when the phone was switched off has no "left" event, so it still counted as open. The tests with a fresh emulator never showed it.
+- **Fix:** the first look starts at the last phone start at the earliest, and only the app opened last counts.
+- **Avoid:** events can be missing at a restart or a crash. Test "the app was open, restart, open something else".
+
 ## Installing on phones
 
 ### 23. "App not installed as package conflicts with an existing package"

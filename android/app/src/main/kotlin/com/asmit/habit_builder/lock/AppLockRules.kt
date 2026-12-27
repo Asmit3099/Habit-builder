@@ -47,6 +47,15 @@ data class AppEvent(val packageName: String, val resumed: Boolean)
 class ForegroundApps {
     private var top: String? = null
 
+    /**
+     * The first look goes back hours. An app that crashed in that time never
+     * "left", so only the one opened last counts.
+     */
+    fun first(events: List<AppEvent>): Set<String> {
+        after(events)
+        return setOfNotNull(top)
+    }
+
     /** [events] in order. They may overlap with the last call. */
     fun after(events: List<AppEvent>): Set<String> {
         val opened = linkedSetOf<String>()
