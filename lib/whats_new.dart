@@ -2,6 +2,13 @@
 /// the version in pubspec.yaml (`test/settings_test.dart` checks it).
 const List<(String, List<String>)> whatsNew = [
   (
+    '1.5.0',
+    [
+      'Updates come through Google Play when you open the app, so everyone has the newest version. '
+          'A running focus session is never interrupted.',
+    ],
+  ),
+  (
     '1.4.0',
     [
       'A new Settings page: five short groups, and every row shows what you have chosen.',
