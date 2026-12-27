@@ -12,6 +12,7 @@ import '../ui/settings_ui.dart';
 import '../utils/dates.dart';
 import 'feedback_screen.dart';
 import 'settings/about_screens.dart';
+import 'settings/app_locks_screen.dart';
 import 'settings/archived_screen.dart';
 import 'settings/backup_screen.dart';
 import 'settings/categories_screen.dart';
@@ -116,6 +117,12 @@ class SettingsScreen extends StatelessWidget {
                 label: 'Focus timer',
                 value: '${state.pomoFocusMin} / ${state.pomoShortBreakMin} / ${state.pomoLongBreakMin} min',
                 onTap: () => open(const FocusSettingsScreen()),
+              ),
+              SettingRow(
+                icon: Icons.lock_outline_rounded,
+                label: 'App locks',
+                value: state.activeLockCount == 0 ? 'Off' : '${state.activeLockCount} on',
+                onTap: () => open(const AppLocksScreen()),
               ),
               SettingRow(
                 icon: Icons.label_outline,

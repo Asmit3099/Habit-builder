@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.pm.PackageInfoCompat
+import com.asmit.habit_builder.lock.AppLocks
 import com.asmit.habit_builder.widget.WidgetActions
 import com.asmit.habit_builder.widget.WidgetKind
 import com.asmit.habit_builder.widget.WidgetUpdater
@@ -40,6 +41,15 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takeHabitId(intent)?.let { channel?.invokeMethod("openHabit", it) }
+        takeFocus(intent)?.let { channel?.invokeMethod("openFocus", it) }
+    }
+
+    /** What the lock page of an app wants a focus session for. Handed out once. */
+    private fun takeFocus(intent: Intent): Map<String, Any>? {
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        val type = intent.getStringExtra(WidgetActions.EXTRA_FOCUS) ?: return null
+        intent.removeExtra(WidgetActions.EXTRA_FOCUS)
+        return if (fromHistory) null else mapOf("type" to type, "id" to intent.getIntExtra(WidgetActions.EXTRA_ID, -1))
     }
 
     /** The habit a widget tap asked for. Handed out once. */
@@ -62,6 +72,23 @@ class MainActivity : FlutterActivity() {
                 result.success(WidgetActions.pin(this, kind, call.argument<Int>("habitId")))
             }
             "takeOpenHabit" -> result.success(takeHabitId(intent))
+            "takeOpenFocus" -> result.success(takeFocus(intent))
+            "lockPermissions" -> {
+                // Asked on the lock pages, after Android's settings too: the
+                // answer decides whether the service can run.
+                val app = applicationContext
+                WidgetUpdater.inBackground(null) { AppLocks.sync(app) }
+                result.success(
+                    mapOf(
+                        "usage" to AppLocks.canSeeApps(this),
+                        "overlay" to AppLocks.canCover(this),
+                        "alarm" to AppLocks.canStartOnTime(this),
+                    ),
+                )
+            }
+            "openLockSettings" -> result.success(AppLocks.settingsFor(this, call.arguments as String).any(::start))
+            "lockableApps" -> inBackground(result) { AppLocks.installedApps(this).toMap() }
+            "appIcon" -> inBackground(result) { AppLocks.icon(this, call.arguments as String) }
             "appInfo" -> result.success(appInfo())
             "sendEmail" -> result.success(
                 sendEmail(call.argument("to")!!, call.argument("subject")!!, call.argument("body")!!),
@@ -90,6 +117,11 @@ class MainActivity : FlutterActivity() {
             }
             else -> result.notImplemented()
         }
+    }
+
+    private fun inBackground(result: MethodChannel.Result, work: () -> Any?) = WidgetUpdater.inBackground(null) {
+        val answer = work()
+        runOnUiThread { result.success(answer) }
     }
 
     private fun matchWindow(mode: String, dark: Boolean) {

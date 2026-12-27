@@ -179,6 +179,14 @@ void main() {
       expect(s.entryOn(read, addDays(now, -1)).mark, DayMark.rest);
       expect(s.habits.last.toMap(), read.toMap());
 
+      final lock = await s.saveLock(AppLock(targetType: LinkedType.task, targetId: 7, packages: ['a.b']));
+      await s.saveLock(lock.copy()..enabled = false);
+      await s.load();
+      expect(s.appLocks.single.toMap(), {...lock.toMap(), 'enabled': 0});
+      await s.deleteLock(lock);
+      await s.load();
+      expect(s.appLocks, isEmpty);
+
       // Home screen widgets and older queries rely on this.
       expect(await s.db.query('habit_log', where: 'done = 1'), isEmpty);
     });
@@ -325,6 +333,7 @@ void main() {
       await s.setAmount(read, now, 7.5);
       await s.setMark(read, addDays(now, -1), DayMark.rest);
       await s.setMark(sugar, now, DayMark.slip);
+      await s.saveLock(AppLock(targetType: LinkedType.habit, targetId: read.id!, packages: ['a.b', 'c'], startTime: 420));
       final before = {for (final t in AppDatabase.tables) t: await s.db.query(t)};
 
       final backup = file(await s.exportData());
@@ -335,6 +344,7 @@ void main() {
         expect(await s.db.query(t), before[t], reason: t);
       }
       expect(s.categoryOf(s.habits.first)?.name, 'Study');
+      expect(s.appLocks.single.packages, ['a.b', 'c']);
     });
 
     test('a backup from 1.2.0 still imports', () async {

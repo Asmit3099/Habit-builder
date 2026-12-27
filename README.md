@@ -17,10 +17,11 @@ Fully offline Android app built with Flutter, from `PRD — Habit + Todo + Timer
 | `lib/services/` | Reminders, focus timer + foreground service, backup |
 | `lib/screens/` | Three tabs (Today, Habits, Tasks with to-dos and chores), Stats, Timer, Theme, Onboarding, and Settings with its pages in `settings/` |
 | `android/app/src/main/kotlin/.../widget/` | Home screen widgets (Kotlin). See [Home screen widgets](#home-screen-widgets) |
+| `android/app/src/main/kotlin/.../lock/` | App locks: rules, service and lock page (Kotlin). See [App locks](#app-locks) |
 | `lib/ui/` | Colour themes, floating tab bar, shared widgets (tick button, progress ring, streak chip), habit buttons, form and grids, confetti and haptics |
 | `lib/config.dart` | App name, feedback email and **privacy policy URL: edit before release** |
 | `test/` | Tests for streaks, amounts, database upgrades and backups (on a real SQLite), habit screens, chore resets, timer state, feedback, theme contrast, screen layout, and Dart/Kotlin widget parity |
-| `android/app/src/test/` | Kotlin tests for the widgets' streak and reset rules |
+| `android/app/src/test/` | Kotlin tests for the widgets' streak and reset rules, and for app locks |
 | `tool/make_sounds.py` | Makes the two optional tick sounds in `res/raw` |
 | `tool/make_icons.py` | Renders Play icon, feature graphic and legacy launcher PNGs |
 | `store_assets/` | 512×512 Play icon, 1024×500 feature graphic, phone screenshots |
@@ -64,7 +65,19 @@ The bundle is written to `build/app/outputs/bundle/release/app-release.aab`.
 - `lib/screens/settings_screen.dart` has five groups with one line per row, and each row shows its value. Rows, sheets and cards are in `lib/ui/settings_ui.dart`.
 - Choices are saved in the `meta` table, so backups include them: `openOn`, `confetti`, `tickSound`, `haptics`, `weekStart`, `pomo...`, `countdownMin`, `reminderDefault`, `choreReminderDefault`, `nudge...`.
 - **For every release:** add the version to `lib/whats_new.dart`. A test fails when it is missing.
-- App lock and other fonts are planned for a later version.
+- A lock for this app itself and other fonts are planned for a later version.
+
+## App locks
+
+Settings > App locks keeps chosen apps closed until a habit is done for the day, or a to-do for good.
+
+- **Rules:** `lib/logic/app_lock.dart` for the pages and `AppLockRules.kt` for the locking. Change both together; `test/app_lock_test.dart` and `AppLockRulesTest.kt` cover the same cases. A lock follows the habit's own days: days off, rest days and finished weeks are free. Habits to quit can't unlock anything.
+- **Locking:** `AppLockService` runs only while something is locked. With the screen on it asks Android once a second which app is open (Usage access) and opens `AppLockActivity` over a locked one (Display over other apps). It stops when everything is done.
+- **Starting it:** `AppLocks.sync` runs after every change, from `WidgetUpdater.updateAll`, and from an alarm at each start time and at midnight, after a restart and after an app update. Android lets a closed app start a service from an exact alarm, not from an ordinary one.
+- **Way out:** "Open for 5 minutes" after 10 seconds, three times a day for all locks together (`Breaks`). A lock can also be switched off in Settings.
+- **Never locked:** this app, Settings, the phone app, the home screen, the system and Google Play (`AppLocks.neverLocked`).
+- **Storage:** table `app_lock` (database version 3), in backups. Breaks are in the `app_locks` preferences.
+- Which apps are open is compared and forgotten. Never store or log it: the privacy policy says so.
 
 ## Mandatory updates
 
@@ -167,7 +180,8 @@ Back up the `.jks` file and the passwords somewhere safe (a password manager plu
 | Data safety | **No data collected, no data shared.** Data is not encrypted in transit (none is sent). Users can delete data by clearing storage/uninstalling. |
 | Advertising ID | **No** (the `AD_ID` permission is removed in the manifest) |
 | Government / financial / health apps | No |
-| Foreground service | Type **special use**. Describe: "A focus (Pomodoro) timer that the user starts. The notification shows time left and Pause/Stop buttons, and the service stops when the timer ends." Upload a short screen recording of the timer notification if asked. |
+| Foreground service | Type **special use**, two uses. Describe: "1. A focus (Pomodoro) timer that the user starts. The notification shows time left and Pause/Stop buttons, and the service stops when the timer ends. 2. App locks that the user sets up: chosen apps stay closed until a habit or to-do is done. While an app is locked, the service checks on the device which app is open and shows a page over a locked one. It stops as soon as nothing is locked." Upload a short screen recording of both if asked. |
+| Usage access and Display over other apps | Only for app locks, and only if the user turns them on after an explanation in the app. Which apps are open is never stored or sent, so Data safety stays "No data collected". |
 | Exact alarms | `SCHEDULE_EXACT_ALARM`: reminders at a time the user sets. The app asks once, when the first reminder is set, and falls back to inexact alarms if denied. |
 
 ### 7. Closed testing (new personal accounts)

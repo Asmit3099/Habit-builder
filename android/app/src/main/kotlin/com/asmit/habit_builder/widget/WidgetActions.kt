@@ -28,6 +28,7 @@ object WidgetActions {
     const val EXTRA_TAP = "tap"
     const val EXTRA_DAY = "day"
     const val EXTRA_HABIT_ID = "habitId"
+    const val EXTRA_FOCUS = "focus"
 
     private const val IMMUTABLE = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     private const val MUTABLE = PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
@@ -65,6 +66,10 @@ object WidgetActions {
     fun openAppIntent(context: Context, habitId: Int? = null): Intent =
         Intent(context, MainActivity::class.java).setAction(OPEN_APP).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .apply { if (habitId != null) putExtra(EXTRA_HABIT_ID, habitId) }
+
+    /** Opens the focus timer, linked to a habit or a to-do. */
+    fun focusIntent(context: Context, habitId: Int?, taskId: Int?): Intent =
+        openAppIntent(context).putExtra(EXTRA_FOCUS, if (habitId != null) HABIT else TASK).putExtra(EXTRA_ID, habitId ?: taskId ?: -1)
 
     fun openApp(context: Context, habitId: Int? = null): PendingIntent =
         PendingIntent.getActivity(context, habitId ?: -1, openAppIntent(context, habitId), IMMUTABLE)

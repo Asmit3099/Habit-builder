@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import com.asmit.habit_builder.lock.AppLock
 import java.io.Closeable
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -107,15 +108,39 @@ class WidgetStore private constructor(private val db: SQLiteDatabase) : Closeabl
         "SELECT * FROM task WHERE (dueDate IS NULL OR dueDate <= ?) " +
             "AND (completedAt IS NULL OR completedAt LIKE ?) ORDER BY createdAt",
         arrayOf("$today", "$today%"),
-    ).useRows {
-        Task(
-            id = it.int("id"),
-            title = it.text("title"),
-            dueDate = it.textOrNull("dueDate")?.toDateOrNull(),
-            dueTime = it.intOrNull("dueTime"),
-            priority = it.int("priority"),
-            done = it.textOrNull("completedAt") != null,
-        )
+    ).useRows(::task)
+
+    fun task(id: Int): Task? = db.rawQuery("SELECT * FROM task WHERE id = ?", arrayOf("$id")).useRows(::task).firstOrNull()
+
+    private fun task(c: Cursor) = Task(
+        id = c.int("id"),
+        title = c.text("title"),
+        dueDate = c.textOrNull("dueDate")?.toDateOrNull(),
+        dueTime = c.intOrNull("dueTime"),
+        priority = c.int("priority"),
+        done = c.textOrNull("completedAt") != null,
+    )
+
+    /** App locks that are on, without those whose to-do is finished. */
+    fun locks(): List<AppLock> {
+        // Added in schema 3, so missing until the app was opened after an update.
+        val exists = db.rawQuery("SELECT 1 FROM sqlite_master WHERE name = 'app_lock'", null).use { it.count > 0 }
+        if (!exists) return emptyList()
+        return db.rawQuery(
+            "SELECT * FROM app_lock WHERE enabled = 1 AND (targetType = 'habit' " +
+                "OR targetId IN (SELECT id FROM task WHERE completedAt IS NULL)) ORDER BY id",
+            null,
+        ).useRows {
+            val target = it.int("targetId")
+            val isTask = it.text("targetType") == "task"
+            AppLock(
+                id = it.int("id"),
+                habitId = target.takeIf { !isTask },
+                taskId = target.takeIf { isTask },
+                packages = it.text("packages").split('\n').filterTo(linkedSetOf(), String::isNotEmpty),
+                startTime = it.int("startTime"),
+            )
+        }
     }
 
     fun choresForToday(): List<Chore> {
@@ -210,7 +235,7 @@ class WidgetStore private constructor(private val db: SQLiteDatabase) : Closeabl
     override fun close() = db.close()
 
     companion object {
-        private const val DB_NAME = "habit_builder.db"
+        const val DB_NAME = "habit_builder.db"
         private val TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS")
 
         /** Runs [block] on the database, or returns null when the app has no data yet. */

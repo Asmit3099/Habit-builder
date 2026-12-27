@@ -8,7 +8,9 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'data/app_state.dart';
 import 'data/database.dart';
+import 'models/models.dart' show LinkedType;
 import 'screens/habit_detail_screen.dart';
+import 'screens/timer_screen.dart' show openTimer;
 import 'services/app_update.dart';
 import 'services/focus_timer.dart';
 import 'services/native_bridge.dart';
@@ -46,7 +48,11 @@ Future<void> main() async {
   // Reminder sync runs after the first frame so cold start stays fast.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     NotificationService.syncAll(state);
-    NativeBridge.attach(state, onOpenHabit: (id) => _openHabit(state, id));
+    NativeBridge.attach(
+      state,
+      onOpenHabit: (id) => _openHabit(state, id),
+      onOpenFocus: (type, id) => _openFocus(state, type, id),
+    );
   });
 }
 
@@ -65,6 +71,15 @@ void _openHabit(AppState state, int habitId) {
     settings: RouteSettings(name: name),
     builder: (_) => HabitDetailScreen(habitId: habitId),
   ));
+}
+
+/// The focus timer, asked for on the page that covers a locked app.
+void _openFocus(AppState state, LinkedType type, int id) {
+  final context = appNavigatorKey.currentContext;
+  final title = type == LinkedType.task ? state.taskById(id)?.title : state.habitById(id)?.name;
+  if (context == null || !state.onboarded || title == null) return;
+  Navigator.of(context).popUntil((route) => route.isFirst);
+  openTimer(context, linkedType: type, linkedId: id, linkedTitle: title);
 }
 
 /// Started without any screen by WidgetSyncService.kt after a tick on a home

@@ -314,6 +314,49 @@ enum TimerMode { pomodoro, countdown, stopwatch }
 
 enum LinkedType { none, habit, task }
 
+/// Keeps [packages] closed until a habit is done for the day, or a to-do for good.
+class AppLock {
+  AppLock({
+    this.id,
+    required this.targetType,
+    required this.targetId,
+    required this.packages,
+    this.startTime = 0,
+    this.enabled = true,
+  });
+
+  int? id;
+  LinkedType targetType;
+  int targetId;
+
+  /// Android package names, such as com.instagram.android.
+  List<String> packages;
+
+  /// Minutes after midnight. 0 locks from the start of the day.
+  int startTime;
+  bool enabled;
+
+  AppLock copy() => AppLock.fromMap(toMap());
+
+  Map<String, Object?> toMap() => {
+        'id': id,
+        'targetType': targetType.name,
+        'targetId': targetId,
+        'packages': packages.join('\n'),
+        'startTime': startTime,
+        'enabled': enabled ? 1 : 0,
+      };
+
+  factory AppLock.fromMap(Map<String, Object?> m) => AppLock(
+        id: m['id'] as int?,
+        targetType: m['targetType'] == 'task' ? LinkedType.task : LinkedType.habit,
+        targetId: m['targetId'] as int,
+        packages: (m['packages'] as String).split('\n').where((p) => p.isNotEmpty).toList(),
+        startTime: (m['startTime'] as int?) ?? 0,
+        enabled: m['enabled'] != 0,
+      );
+}
+
 class FocusSession {
   FocusSession({
     this.id,

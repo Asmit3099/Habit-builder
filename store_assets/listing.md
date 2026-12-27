@@ -36,6 +36,12 @@ WEEKLY CHORES
 • Chore lists that reset automatically at the start of each week
 • See last week's score and celebrate a clean sweep
 
+APP LOCKS
+• Keep the apps that distract you closed until a habit or to-do is done
+• Tick it off right on the lock page, and the app opens for the rest of the day
+• Free on days off and rest days, with three 5-minute breaks a day
+• Optional. Needs Usage access and Display over other apps; which apps you open is never stored or sent
+
 HOME SCREEN WIDGETS
 • Today Timeline: habits, to-dos and chores in time order
 • All Habits: streaks, this week and a tick button for each habit

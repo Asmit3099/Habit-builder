@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/services.dart';
 
 import '../data/app_state.dart';
+import '../models/models.dart' show LinkedType;
 import '../ui/celebration.dart' show Sounds;
 import 'app_update.dart' show UpdateResult;
 
@@ -17,6 +18,22 @@ class AppInfo {
   final String phone;
 
   String get summary => 'Habit Builder $version ($build), Android $android, $phone';
+}
+
+/// What Android lets app locks do.
+class LockPermissions {
+  const LockPermissions({required this.usage, required this.overlay, required this.alarm});
+
+  /// Seeing which app is open.
+  final bool usage;
+
+  /// Showing the lock page over another app.
+  final bool overlay;
+
+  /// Starting on time while the app is closed. Only makes locks more reliable.
+  final bool alarm;
+
+  bool get canLock => usage && overlay;
 }
 
 /// The home screen widgets on offer. Names match `WidgetKind` in Kotlin.
@@ -46,7 +63,12 @@ class NativeBridge {
   static (ThemeMode, bool)? _window;
 
   /// Keeps widgets and app in step, in both directions. Call once at start.
-  static Future<void> attach(AppState state, {required void Function(int habitId) onOpenHabit}) async {
+  static Future<void> attach(AppState state, {
+    required void Function(int habitId) onOpenHabit,
+    required void Function(LinkedType type, int id) onOpenFocus,
+  }) async {
+    void focus(Map<Object?, Object?> on) =>
+        onOpenFocus(on['type'] == 'task' ? LinkedType.task : LinkedType.habit, on['id'] as int);
     _state = state;
     state.addListener(_scheduleRefresh);
     Sounds.player = (name) => _call<void>('playSound', name);
@@ -56,11 +78,15 @@ class NativeBridge {
           await state.load();
         case 'openHabit':
           onOpenHabit(call.arguments as int);
+        case 'openFocus':
+          focus(call.arguments as Map<Object?, Object?>);
       }
     });
     _scheduleRefresh();
     final habitId = await _call<int>('takeOpenHabit');
     if (habitId != null) onOpenHabit(habitId);
+    final on = await _call<Map<Object?, Object?>>('takeOpenFocus');
+    if (on != null) focus(on);
     final m = await _call<Map<Object?, Object?>>('appInfo');
     if (m != null) {
       info = AppInfo(
@@ -115,6 +141,28 @@ class NativeBridge {
   /// Android's page for this app's notifications.
   static Future<bool> openNotificationSettings() async =>
       await _call<bool>('openNotificationSettings') ?? false;
+
+  /// Null when Android can't tell. Asking also brings the locks up to date.
+  static Future<LockPermissions?> lockPermissions() async {
+    final m = await _call<Map<Object?, Object?>>('lockPermissions');
+    return m == null
+        ? null
+        : LockPermissions(usage: m['usage'] == true, overlay: m['overlay'] == true, alarm: m['alarm'] == true);
+  }
+
+  /// Android's page for 'usage', 'overlay' or 'alarm'.
+  static Future<bool> openLockSettings(String permission) async =>
+      await _call<bool>('openLockSettings', permission) ?? false;
+
+  /// Apps that can be locked: package name to the name people know, A to Z.
+  static Future<Map<String, String>> lockableApps() async {
+    final apps = (await _call<Map<Object?, Object?>>('lockableApps') ?? const {}).cast<String, String>().entries.toList()
+      ..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
+    return Map.fromEntries(apps);
+  }
+
+  /// PNG. Null when the app is gone.
+  static Future<Uint8List?> appIcon(String package) => _call<Uint8List>('appIcon', package);
 
   /// Whether Google Play has a newer version. False when Play can't tell.
   static Future<bool> updateWaiting() async => await _call<bool>('updateWaiting') ?? false;

@@ -12,7 +12,7 @@ class AppDatabase {
 
   final Database db;
 
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
   static const String fileName = 'habit_builder.db';
 
   /// Tables in dependency order (used by export/import).
@@ -21,6 +21,7 @@ class AppDatabase {
     'habit',
     'habit_log',
     'task',
+    'app_lock',
     'chore_list',
     'chore',
     'chore_week_summary',
@@ -146,6 +147,17 @@ class AppDatabase {
         name TEXT NOT NULL,
         icon TEXT NOT NULL,
         sortOrder INTEGER NOT NULL DEFAULT 0
+      )''',
+    ],
+    3: [
+      // targetType: habit | task. packages: one Android package per line.
+      '''CREATE TABLE app_lock (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        targetType TEXT NOT NULL,
+        targetId INTEGER NOT NULL,
+        packages TEXT NOT NULL,
+        startTime INTEGER NOT NULL DEFAULT 0,
+        enabled INTEGER NOT NULL DEFAULT 1
       )''',
     ],
   };

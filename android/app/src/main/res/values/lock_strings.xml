@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_title">%1$s is locked</string>
+    <plurals name="lock_title_more">
+        <item quantity="one">%1$s and %2$d more app are locked</item>
+        <item quantity="other">%1$s and %2$d more apps are locked</item>
+    </plurals>
+    <string name="lock_until">Until you finish: %1$s</string>
+    <string name="lock_first">Do this first</string>
+    <string name="lock_not_done">Not done yet</string>
+    <string name="lock_mark_done">Mark done</string>
+    <string name="lock_add_one">Add one</string>
+    <string name="lock_add_amount">Add an amount</string>
+    <string name="lock_focus">Start a focus session</string>
+    <string name="lock_back">Go back</string>
+    <string name="lock_break">Open for %1$d minutes</string>
+    <string name="lock_wait">Wait %1$d seconds</string>
+    <string name="lock_open_now">Open %1$s now</string>
+    <plurals name="lock_breaks_left">
+        <item quantity="one">%1$d break left today, for all locks together</item>
+        <item quantity="other">%1$d breaks left today, for all locks together</item>
+    </plurals>
+    <string name="lock_no_breaks">You used today\'s %1$d breaks.</string>
+    <string name="lock_open_again">%1$s is open</string>
+    <string name="lock_channel">App locks</string>
+    <string name="lock_channel_description">Shows which apps are locked right now</string>
+    <string name="lock_notification_title">App locks are on</string>
+</resources>

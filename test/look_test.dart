@@ -11,6 +11,8 @@ import 'package:habit_builder/screens/habit_edit_screen.dart';
 import 'package:habit_builder/screens/home_shell.dart';
 import 'package:habit_builder/screens/onboarding_screen.dart';
 import 'package:habit_builder/screens/settings/about_screens.dart';
+import 'package:habit_builder/screens/settings/app_lock_edit_screen.dart';
+import 'package:habit_builder/screens/settings/app_locks_screen.dart';
 import 'package:habit_builder/screens/settings/archived_screen.dart';
 import 'package:habit_builder/screens/settings/backup_screen.dart';
 import 'package:habit_builder/screens/settings/categories_screen.dart';
@@ -22,6 +24,7 @@ import 'package:habit_builder/screens/theme_screen.dart';
 import 'package:habit_builder/screens/timer_screen.dart';
 import 'package:habit_builder/services/focus_timer.dart';
 import 'package:habit_builder/services/timer_state.dart';
+import 'package:habit_builder/ui/locked_apps.dart';
 import 'package:habit_builder/ui/palettes.dart';
 import 'package:habit_builder/ui/update_gate.dart';
 import 'package:provider/provider.dart';
@@ -228,6 +231,22 @@ void main() {
       'default times': (_) => const DefaultTimesScreen(),
       'backup': (_) => const BackupScreen(),
       'categories': (_) => const CategoriesScreen(),
+      'app locks': (s) {
+        s.appLocks = [
+          AppLock(id: 1, targetType: LinkedType.habit, targetId: 2, packages: [for (var i = 0; i < 9; i++) 'app.$i']),
+          AppLock(id: 2, targetType: LinkedType.task, targetId: 1, packages: ['app.1'], startTime: 1439, enabled: false),
+        ];
+        return const AppLocksScreen();
+      },
+      'no app locks': (_) => const AppLocksScreen(),
+      'new app lock': (_) => const AppLockEditScreen(),
+      'change app lock': (_) =>
+          AppLockEditScreen(lock: AppLock(id: 1, targetType: LinkedType.habit, targetId: 2, packages: ['app.1'], startTime: 420)),
+      'app picker': (_) {
+        LockedApps.names.value = {for (var i = 0; i < 40; i++) 'app.$i': 'An app with quite a long name, number $i'};
+        return const AppPickerScreen(selected: ['app.3']);
+      },
+      'lock permissions': (_) => const LockPermissionsScreen(),
       'archived habits': (_) => const ArchivedHabitsScreen(),
       'privacy': (_) => const PrivacyScreen(),
       "what's new": (_) => const WhatsNewScreen(),

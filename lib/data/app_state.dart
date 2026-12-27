@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../logic/app_lock.dart';
 import '../logic/chore_reset.dart';
 import '../logic/habit_log.dart';
 import '../logic/streaks.dart';
@@ -57,6 +58,7 @@ class AppState extends ChangeNotifier {
   final Map<int, HabitLog> logs = {};
   List<HabitCategory> categories = [];
   List<TaskItem> tasks = [];
+  List<AppLock> appLocks = [];
   List<ChoreList> choreLists = [];
   List<Chore> chores = [];
   List<ChoreWeekSummary> choreSummaries = [];
@@ -217,6 +219,7 @@ class AppState extends ChangeNotifier {
     categories =
         (await db.query('category', orderBy: 'sortOrder, id')).map(HabitCategory.fromMap).toList();
     tasks = (await db.query('task')).map(TaskItem.fromMap).toList();
+    appLocks = (await db.query('app_lock', orderBy: 'id')).map(AppLock.fromMap).toList();
     choreLists =
         (await db.query('chore_list', orderBy: 'sortOrder, id')).map(ChoreList.fromMap).toList();
     chores = (await db.query('chore', orderBy: 'sortOrder, id')).map(Chore.fromMap).toList();
@@ -395,6 +398,7 @@ class AppState extends ChangeNotifier {
   Future<void> deleteHabit(Habit h) async {
     habits.removeWhere((e) => e.id == h.id);
     logs.remove(h.id);
+    await _dropLocks(LinkedType.habit, h.id!);
     notifyListeners();
     await db.delete('habit_log', where: 'habitId = ?', whereArgs: [h.id]);
     await db.delete('habit', where: 'id = ?', whereArgs: [h.id]);
@@ -628,6 +632,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> deleteTask(TaskItem t) async {
     tasks.remove(t);
+    _locksOfDeletedTask[t.id!] = await _dropLocks(LinkedType.task, t.id!);
     notifyListeners();
     await db.delete('task', where: 'id = ?', whereArgs: [t.id]);
     _scheduleReminderSync();
@@ -638,7 +643,61 @@ class AppState extends ChangeNotifier {
     tasks.add(t);
     notifyListeners();
     await db.insert('task', t.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    for (final l in _locksOfDeletedTask.remove(t.id) ?? const <AppLock>[]) {
+      await saveLock(l);
+    }
     _scheduleReminderSync();
+  }
+
+  // ---------------------------------------------------------------- app locks
+
+  AppLockState lockStateOf(AppLock l) => lockState(
+        l,
+        habit: lockHabit(l),
+        log: logs[l.targetId],
+        task: lockTask(l),
+        now: DateTime.now(),
+        weekStartDay: weekStartDay,
+      );
+
+  Habit? lockHabit(AppLock l) => l.targetType == LinkedType.habit ? habitById(l.targetId) : null;
+  TaskItem? lockTask(AppLock l) => l.targetType == LinkedType.task ? taskById(l.targetId) : null;
+
+  /// Locks that close apps, now or on another day.
+  int get activeLockCount => appLocks
+      .where((l) => !const {AppLockState.off, AppLockState.noTarget, AppLockState.finished}.contains(lockStateOf(l)))
+      .length;
+
+  /// Adds a lock, changes it, or puts a deleted one back (Undo).
+  Future<AppLock> saveLock(AppLock l) async {
+    if (l.id == null) {
+      l.id = await db.insert('app_lock', l.toMap()..remove('id'));
+      appLocks.add(l);
+    } else {
+      final i = appLocks.indexWhere((e) => e.id == l.id);
+      i < 0 ? appLocks.add(l) : appLocks[i] = l;
+      appLocks.sort((a, b) => a.id!.compareTo(b.id!));
+      await db.insert('app_lock', l.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    notifyListeners();
+    return l;
+  }
+
+  Future<void> deleteLock(AppLock l) async {
+    appLocks.removeWhere((e) => e.id == l.id);
+    notifyListeners();
+    await db.delete('app_lock', where: 'id = ?', whereArgs: [l.id]);
+  }
+
+  /// For the Undo of a deleted to-do.
+  final Map<int, List<AppLock>> _locksOfDeletedTask = {};
+
+  Future<List<AppLock>> _dropLocks(LinkedType type, int id) async {
+    final gone = appLocks.where((l) => l.targetType == type && l.targetId == id).toList();
+    for (final l in gone) {
+      await deleteLock(l);
+    }
+    return gone;
   }
 
   // ---------------------------------------------------------------- chores

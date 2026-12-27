@@ -20,6 +20,7 @@ import android.widget.RemoteViews
 import androidx.core.graphics.ColorUtils
 import androidx.core.widget.RemoteViewsCompat
 import com.asmit.habit_builder.R
+import com.asmit.habit_builder.lock.AppLocks
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -87,6 +88,8 @@ object WidgetUpdater {
             val ids = manager.getAppWidgetIds(ComponentName(context, kind.provider))
             if (ids.isNotEmpty()) update(context, kind, ids)
         }
+        // Everything that changes a widget can also open or close a locked app.
+        AppLocks.sync(context)
     }
 
     fun update(context: Context, kind: WidgetKind, ids: IntArray) {

@@ -55,7 +55,7 @@ Format: **Problem** → **Fix** → **Avoid next time**
 ### 8. Name clashes with plugin exports
 - **Problem:** `Priority` clashed with `flutter_local_notifications`, and `AppState` clashed with `google_mobile_ads`.
 - **Fix:** `import '../models/models.dart' show ScheduleType;` and `import 'package:google_mobile_ads/google_mobile_ads.dart' hide AppState;`.
-- **Avoid:** prefer app-specific names (`TaskPriority`, `HabitAppState`), or use `show`/`hide` from the start in files that import plugins. `package:intl` also exports a `TextDirection`: in a file with painters, import it with `hide TextDirection`.
+- **Avoid:** prefer app-specific names (`TaskPriority`, `HabitAppState`), or use `show`/`hide` from the start in files that import plugins. Flutter's `material.dart` has its own `LockState`. `package:intl` also exports a `TextDirection`: in a file with painters, import it with `hide TextDirection`.
 
 ### 9. Deprecated Flutter APIs (Flutter 3.47)
 - `ReorderableListView.onReorder` → `onReorderItem`. Its `newIndex` is already adjusted, so **remove** the `if (newIndex > oldIndex) newIndex -= 1;` line.
@@ -171,6 +171,15 @@ Format: **Problem** → **Fix** → **Avoid next time**
 - **Problem:** `await NativeBridge...` in a `testWidgets` test never came back, so the run went on until it was stopped. Without a mock, a method channel gets no reply in a test.
 - **Fix:** mock the channel. `setMockMessageHandler(name, (_) async => null)` stands for "nothing on Android listens" and gives `MissingPluginException`.
 - **Avoid:** run a new test file with `flutter test --timeout 30s` first.
+
+### 43. A record with a list in it never equals another one
+- **Problem:** `expect((['a'], 1), (['a'], 1))` fails and prints the same text twice. Records compare lists by identity, and `expect` only looks inside a list that stands on its own.
+- **Fix/Avoid:** give lists their own `expect`.
+
+### 44. Starting a service while the app is closed (app locks)
+- **Problem:** Android 12 and newer refuse most service starts from the background. An alarm set with `setAndAllowWhileIdle` is not enough.
+- **Fix:** start from an exact alarm (`setExactAndAllowWhileIdle`). When a start is refused, `AppLocks.sync` sets one for half a second later. Without the "Alarms & reminders" permission, the lock waits for the next time the app or a widget is used.
+- **Avoid:** test such starts with the app closed (`adb shell am kill`), not only from inside the app.
 
 ## Installing on phones
 
