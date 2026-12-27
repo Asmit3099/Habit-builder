@@ -158,6 +158,15 @@ Format: **Problem** → **Fix** → **Avoid next time**
 - **Problem:** Survived used the habit's own colour and Relapsed a neutral one. On a red habit, Survived came out red.
 - **Fix:** green and red are fixed in both themes. Days without an answer are neutral on quit habits.
 
+### 40. New timer lengths didn't reach the Focus screen
+- **Problem:** Settings saved a new Pomodoro length, but Focus still showed the old one, even after a restart: the waiting timer has its own saved copy.
+- **Fix:** the Focus timer page calls `FocusTimerController.configure()` after each change, and so does a restored backup. A running session keeps its length.
+- **Avoid:** when a setting is copied into saved state, update both. Test it by opening the other screen afterwards.
+
+### 41. Two texts that look the same in a test failure
+- **Problem:** "Expected 8:00 AM, actual 8:00 AM". `intl` puts a narrow space (`\u202f`) before AM and PM.
+- **Fix/Avoid:** replace `\u202f` before comparing times in tests.
+
 ## Installing on phones
 
 ### 23. "App not installed as package conflicts with an existing package"

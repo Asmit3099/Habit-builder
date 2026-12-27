@@ -3,6 +3,22 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+/// The optional sound, played by Android. Off until chosen in Settings.
+class Sounds {
+  Sounds._();
+
+  static bool enabled = false;
+
+  /// Set by `NativeBridge.attach`; stays null in tests.
+  static void Function(String name)? player;
+
+  static void tick() => _play('tick');
+  static void success() => _play('success');
+  static void _play(String name) {
+    if (enabled) player?.call(name);
+  }
+}
+
 /// Short haptic for everyday ticks, stronger one for completions.
 /// Respects the "Haptic feedback" setting via [enabled].
 class Haptics {
@@ -10,7 +26,9 @@ class Haptics {
 
   static bool enabled = true;
 
+  /// With the sound, when that is on.
   static void tick(bool nowDone) {
+    if (nowDone) Sounds.tick();
     if (!enabled) return;
     if (nowDone) {
       HapticFeedback.mediumImpact();
@@ -24,6 +42,7 @@ class Haptics {
   }
 
   static void success() {
+    Sounds.success();
     if (!enabled) return;
     HapticFeedback.heavyImpact();
     Future.delayed(const Duration(milliseconds: 120), HapticFeedback.mediumImpact);
@@ -37,6 +56,7 @@ void showCelebration(
   required String title,
   required String message,
   IconData icon = Icons.celebration,
+  bool confetti = true,
 }) {
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
   if (overlay == null) return;
@@ -47,6 +67,7 @@ void showCelebration(
       title: title,
       message: message,
       icon: icon,
+      confetti: confetti,
       onDone: () => entry.remove(),
     ),
   );
@@ -58,12 +79,14 @@ class _CelebrationOverlay extends StatefulWidget {
     required this.title,
     required this.message,
     required this.icon,
+    required this.confetti,
     required this.onDone,
   });
 
   final String title;
   final String message;
   final IconData icon;
+  final bool confetti;
   final VoidCallback onDone;
 
   @override
@@ -128,7 +151,7 @@ class _CelebrationOverlayState extends State<_CelebrationOverlay> with SingleTic
           final fade = v < 0.8 ? 1.0 : (1 - (v - 0.8) / 0.2).clamp(0.0, 1.0);
           return Stack(
             children: [
-              if (!reduceMotion)
+              if (widget.confetti && !reduceMotion)
                 Positioned.fill(
                   child: CustomPaint(painter: _ConfettiPainter(_particles, v)),
                 ),

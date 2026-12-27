@@ -28,14 +28,14 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _index = 0;
+  late int _index;
   late final FocusTimerController _timer;
   late final AppState _app;
 
   /// How many things were done today, and whether that was all of them.
   late (int, bool) _before;
 
-  final _choresOpen = ValueNotifier(false);
+  late final ValueNotifier<bool> _choresOpen;
   final _category = ValueNotifier<int?>(null);
   late final _pages = [
     const TodayScreen(),
@@ -55,6 +55,11 @@ class _HomeShellState extends State<HomeShell> {
     _timer = context.read<FocusTimerController>();
     _timer.addListener(_onTimer);
     _app = context.read<AppState>();
+    final start = _app.startPage;
+    _index = start.tab;
+    _choresOpen = ValueNotifier(start == StartPage.chores);
+    // Not announced: nothing has been drawn yet.
+    if (start.view != null) _app.setMeta('habitsView', start.view!.name, notify: false);
     _before = _today();
     _app.addListener(_onApp);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onTimer());
@@ -88,6 +93,7 @@ class _HomeShellState extends State<HomeShell> {
       showCelebration(
         context,
         icon: Icons.local_fire_department_rounded,
+        confetti: _app.confetti,
         title: '${m.count}-$unit streak!',
         message: 'You showed up for "${m.habit}" ${m.count} ${unit}s in a row. Keep it going.',
       );
@@ -95,6 +101,7 @@ class _HomeShellState extends State<HomeShell> {
       showCelebration(
         context,
         icon: Icons.emoji_events_rounded,
+        confetti: _app.confetti,
         title: 'All done for today!',
         message: 'Every habit, task and chore for today is ticked off.',
       );

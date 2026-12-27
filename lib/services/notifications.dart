@@ -80,6 +80,15 @@ class NotificationService {
       ? AndroidScheduleMode.exactAllowWhileIdle
       : AndroidScheduleMode.inexactAllowWhileIdle;
 
+  /// Whether Android lets this app show notifications at all.
+  static Future<bool> allowed() async {
+    try {
+      return await _android?.areNotificationsEnabled() ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// REM-5: asks for notification permission (Android 13+) and, once, for the
   /// exact-alarm permission. Called only when the user first sets a reminder.
   static Future<bool> ensureReminderPermissions(BuildContext context, AppState state) async {

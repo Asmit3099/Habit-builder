@@ -17,7 +17,11 @@ class TasksScreen extends StatefulWidget {
 }
 
 class _TasksScreenState extends State<TasksScreen> with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 2, vsync: this)
+  late final TabController _tabs = TabController(
+    length: 2,
+    vsync: this,
+    initialIndex: widget.choresOpen.value ? 1 : 0,
+  )
     ..addListener(() => widget.choresOpen.value = _tabs.index == 1);
 
   @override

@@ -37,8 +37,8 @@ const Map<HabitType, (String, IconData, String)> _kinds = {
 
 String kindName(HabitType type) => _kinds[type]!.$1;
 
-/// Categories on offer. Stored by icon key; one is added to the database only
-/// when a habit uses it.
+/// Categories on offer. Stored by icon key; one is added to the database once
+/// a habit uses it.
 const List<(String, String)> categoryPresets = [
   ('Art', 'art'),
   ('Finances', 'finances'),
@@ -884,7 +884,7 @@ class CategorySection extends StatelessWidget {
 
   final HabitForm form;
 
-  /// Categories other habits use, to offer the user's own ones again.
+  /// The user's categories, to offer their own ones again.
   final List<HabitCategory> known;
   final VoidCallback onChanged;
 
@@ -981,28 +981,38 @@ Future<String?> askText(
   required String title,
   required String hint,
   required int maxLength,
+  String initial = '',
+  String? action,
 }) async {
   final text = await showDialog<String>(
     context: context,
-    builder: (_) => _TextDialog(title: title, hint: hint, maxLength: maxLength),
+    builder: (_) => _TextDialog(title: title, hint: hint, maxLength: maxLength, initial: initial, action: action),
   );
   final trimmed = text?.trim() ?? '';
   return trimmed.isEmpty ? null : trimmed;
 }
 
 class _TextDialog extends StatefulWidget {
-  const _TextDialog({required this.title, required this.hint, required this.maxLength});
+  const _TextDialog({
+    required this.title,
+    required this.hint,
+    required this.maxLength,
+    required this.initial,
+    required this.action,
+  });
 
   final String title;
   final String hint;
   final int maxLength;
+  final String initial;
+  final String? action;
 
   @override
   State<_TextDialog> createState() => _TextDialogState();
 }
 
 class _TextDialogState extends State<_TextDialog> {
-  final _text = TextEditingController();
+  late final _text = TextEditingController(text: widget.initial);
 
   @override
   void dispose() {
@@ -1022,7 +1032,7 @@ class _TextDialogState extends State<_TextDialog> {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, _text.text), child: const Text('Use')),
+          FilledButton(onPressed: () => Navigator.pop(context, _text.text), child: Text(widget.action ?? 'Use')),
         ],
       );
 }

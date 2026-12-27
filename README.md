@@ -15,12 +15,13 @@ Fully offline Android app built with Flutter, from `PRD — Habit + Todo + Timer
 | `lib/data/` | Database schema/migrations, `AppState` (all data and settings) |
 | `lib/logic/` | Streaks and what counts for each kind of habit, units and amounts, weekly chore reset (pure, unit-tested) |
 | `lib/services/` | Reminders, focus timer + foreground service, backup |
-| `lib/screens/` | Three tabs (Today, Habits, Tasks with to-dos and chores), Stats, Timer, Settings, Theme, Onboarding |
+| `lib/screens/` | Three tabs (Today, Habits, Tasks with to-dos and chores), Stats, Timer, Theme, Onboarding, and Settings with its pages in `settings/` |
 | `android/app/src/main/kotlin/.../widget/` | Home screen widgets (Kotlin). See [Home screen widgets](#home-screen-widgets) |
 | `lib/ui/` | Colour themes, floating tab bar, shared widgets (tick button, progress ring, streak chip), habit buttons, form and grids, confetti and haptics |
 | `lib/config.dart` | App name, feedback email and **privacy policy URL: edit before release** |
 | `test/` | Tests for streaks, amounts, database upgrades and backups (on a real SQLite), habit screens, chore resets, timer state, feedback, theme contrast, screen layout, and Dart/Kotlin widget parity |
 | `android/app/src/test/` | Kotlin tests for the widgets' streak and reset rules |
+| `tool/make_sounds.py` | Makes the two optional tick sounds in `res/raw` |
 | `tool/make_icons.py` | Renders Play icon, feature graphic and legacy launcher PNGs |
 | `store_assets/` | 512×512 Play icon, 1024×500 feature graphic, phone screenshots |
 | `docs/privacy-policy.html` | Privacy policy to host on GitHub Pages |
@@ -55,8 +56,15 @@ The bundle is written to `build/app/outputs/bundle/release/app-release.aab`.
 - Every change goes through `AppState.setDay`. Days keep what they earned: a new goal applies from today on.
 - Weekly goals (X days a week, or an amount a week) have streaks in weeks. Rest days are passed over and never break a streak.
 - Units are in `lib/logic/units.dart`. Focus sessions add their minutes to linked habits measured in min, hr or sec.
-- A category exists only while a habit uses it.
+- Categories are kept until they are deleted in Settings > Categories. The Habits tab shows the ones with an active habit.
 - To try an upgrade on a copy of a real database: `$env:UPGRADE_DB="C:\path\habit_builder.db"; flutter test test/database_test.dart`.
+
+## Settings
+
+- `lib/screens/settings_screen.dart` has five groups with one line per row, and each row shows its value. Rows, sheets and cards are in `lib/ui/settings_ui.dart`.
+- Choices are saved in the `meta` table, so backups include them: `openOn`, `confetti`, `tickSound`, `haptics`, `weekStart`, `pomo...`, `countdownMin`, `reminderDefault`, `choreReminderDefault`, `nudge...`.
+- **For every release:** add the version to `lib/whats_new.dart`. A test fails when it is missing.
+- App lock and other fonts are planned for a later version.
 
 ## Colour themes
 

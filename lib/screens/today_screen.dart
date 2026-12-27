@@ -14,7 +14,7 @@ import 'habit_create_screen.dart';
 import 'habit_day_sheet.dart';
 import 'habit_detail_screen.dart';
 import 'home_actions.dart';
-import 'settings_screen.dart';
+import 'settings/backup_screen.dart';
 import 'task_sheet.dart';
 import 'timer_screen.dart';
 import 'todos_screen.dart';
@@ -605,7 +605,7 @@ class _BackupNudge extends StatelessWidget {
         title: const Text('Back up your data'),
         subtitle: const Text('Your data lives only on this phone. Save a backup file once a month.'),
         isThreeLine: true,
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BackupScreen())),
         trailing: IconButton(
           tooltip: 'Dismiss',
           icon: const Icon(Icons.close),
