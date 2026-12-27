@@ -55,11 +55,11 @@ MAKE IT YOURS
 **Category:** Productivity
 **Tags:** Habit tracker, To-do list, Productivity, Pomodoro
 
-**Screenshots (in order):** `store_assets/screenshots/1_today.png` … `6_stats.png` (1080×1920)
+**Screenshots (in order):** `store_assets/screenshots/1_today.png` … `7_stats.png` (1080×1920)
 **Icon:** `store_assets/play_icon_512.png` · **Feature graphic:** `store_assets/feature_graphic_1024x500.png`
 
 **Release notes for v1.5.0:**
-From now on, the app asks you to install a new version from Google Play when you open it. A running focus session is never interrupted. Also new since 1.4: a Settings page with all your reminders, categories and archived habits in one place, and the page the app opens on.
+A new look with eight colour themes. Three kinds of habits: build, quit, or measure minutes, pages, km and more, with streaks, categories and rest days. The Habits tab shows your week, a grid of every day and your amounts. A new Settings page with all reminders in one place, and home screen widgets. From now on, the app asks you to install new versions from Google Play when you open it. A running focus session is never interrupted.
 
 **Release notes for v1.4.0:**
 A new Settings page: five short groups, and every row shows what you have chosen. See all your reminders in one place, choose the page the app opens on, manage your categories, and turn confetti or a soft tick sound on or off. Archived habits are now in Settings.
