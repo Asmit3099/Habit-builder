@@ -64,6 +64,9 @@ MAKE IT YOURS
 **Screenshots (in order):** `store_assets/screenshots/1_today.png` … `6_stats.png` (1080×1920)
 **Icon:** `store_assets/play_icon_512.png` · **Feature graphic:** `store_assets/feature_graphic_1024x500.png`
 
+**Release notes for v1.5.0:**
+From now on, the app asks you to install a new version from Google Play when you open it. A running focus session is never interrupted. Also new since 1.4: a Settings page with all your reminders, categories and archived habits in one place, and the page the app opens on.
+
 **Release notes for v1.4.0:**
 A new Settings page: five short groups, and every row shows what you have chosen. See all your reminders in one place, choose the page the app opens on, manage your categories, and turn confetti or a soft tick sound on or off. Archived habits are now in Settings.
 
