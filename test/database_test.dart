@@ -284,7 +284,7 @@ void main() {
     expect(s.amountOn(pages, now), 0);
   });
 
-  test('a category lives as long as a habit uses it', () async {
+  test('categories are kept until deleted, in the order chosen', () async {
     final s = await _open();
     final health = await s.categoryNamed('Health', 'health');
     expect((await s.categoryNamed('health', 'other')).id, health.id);
@@ -294,8 +294,22 @@ void main() {
     expect(s.categoryOf(b)?.name, 'Health');
     await s.setHabitArchived(b, true);
     expect((s.categories.length, s.activeCategories.length), (1, 0));
-    await s.saveHabit(b.copy()..categoryId = null);
-    expect(await s.db.query('category'), isEmpty);
+    final work = await s.categoryNamed('Work', 'work');
+    final family = await s.categoryNamed('Family', 'custom');
+
+    expect(await s.renameCategory(work, 'health'), isFalse);
+    expect(await s.renameCategory(work, 'Office'), isTrue);
+    await s.reorderCategories(2, 0);
+    Future<List<(Object?, Object?)>> stored() async =>
+        [for (final r in await s.db.query('category', orderBy: 'sortOrder, id')) (r['id'], r['name'])];
+    expect(await stored(), [(family.id, 'Family'), (health.id, 'Health'), (work.id, 'Office')]);
+
+    await s.deleteCategory(health);
+    expect(await stored(), [(family.id, 'Family'), (work.id, 'Office')]);
+    expect((await s.db.query('habit')).single['categoryId'], isNull);
+    await s.load();
+    expect(s.categories.map((c) => c.name), ['Family', 'Office']);
+    expect(s.categoryOf(s.habits.single), isNull);
   });
 
   group('backup', () {

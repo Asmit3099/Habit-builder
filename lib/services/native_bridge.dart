@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/services.dart';
 
 import '../data/app_state.dart';
+import '../ui/celebration.dart' show Sounds;
 
 /// Version and phone details, shown to the user before they go in a feedback email.
 class AppInfo {
@@ -47,6 +48,7 @@ class NativeBridge {
   static Future<void> attach(AppState state, {required void Function(int habitId) onOpenHabit}) async {
     _state = state;
     state.addListener(_scheduleRefresh);
+    Sounds.player = (name) => _call<void>('playSound', name);
     _channel.setMethodCallHandler((call) async {
       switch (call.method) {
         case 'widgetTicked':
@@ -105,6 +107,13 @@ class NativeBridge {
       await _call<bool>('sendEmail', {'to': to, 'subject': subject, 'body': body}) ?? false;
 
   static Future<bool> openStorePage() async => await _call<bool>('openStorePage') ?? false;
+
+  /// Opens a web page in the user's browser. The app itself never goes online.
+  static Future<bool> openUrl(String url) async => await _call<bool>('openUrl', url) ?? false;
+
+  /// Android's page for this app's notifications.
+  static Future<bool> openNotificationSettings() async =>
+      await _call<bool>('openNotificationSettings') ?? false;
 
   static Future<bool> requestReview() async => await _call<bool>('requestReview') ?? false;
 

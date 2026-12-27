@@ -7,7 +7,7 @@ import '../logic/chore_reset.dart';
 import '../logic/habit_log.dart';
 import '../logic/streaks.dart';
 import '../logic/units.dart';
-import '../ui/celebration.dart' show Haptics;
+import '../ui/celebration.dart' show Haptics, Sounds;
 import '../ui/palettes.dart' show defaultPaletteId, wallpaperPaletteId;
 import '../models/models.dart';
 import '../utils/dates.dart';
@@ -24,6 +24,22 @@ enum HabitsView {
         tick => !h.isMeasure,
         measure => h.isMeasure,
       };
+}
+
+/// The page the app starts on.
+enum StartPage {
+  today(0),
+  weekly(1, HabitsView.weekly),
+  tick(1, HabitsView.tick),
+  measure(1, HabitsView.measure),
+  todos(2),
+  chores(2);
+
+  const StartPage(this.tab, [this.view]);
+
+  /// Its place in the tab bar.
+  final int tab;
+  final HabitsView? view;
 }
 
 /// Holds all app data in memory (for instant ticks) and writes through to
@@ -135,6 +151,9 @@ class AppState extends ChangeNotifier {
   HabitsView get habitsView => HabitsView.values.asNameMap()[_meta['habitsView']] ?? HabitsView.weekly;
   Future<void> setHabitsView(HabitsView v) => setMeta('habitsView', v.name);
 
+  StartPage get startPage => StartPage.values.asNameMap()[_meta['openOn']] ?? StartPage.today;
+  Future<void> setStartPage(StartPage p) => setMeta('openOn', p.name);
+
   int get defaultReminderTime => _metaInt('reminderDefault', 8 * 60);
   Future<void> setDefaultReminderTime(int m) => setMeta('reminderDefault', '$m');
   int get choreReminderDefault => _metaInt('choreReminderDefault', 10 * 60);
@@ -163,6 +182,17 @@ class AppState extends ChangeNotifier {
   Future<void> setHapticsEnabled(bool v) async {
     Haptics.enabled = v;
     await setMeta('haptics', v ? '1' : '0');
+  }
+
+  bool get confetti => _metaBool('confetti', true);
+  Future<void> setConfetti(bool v) => setMeta('confetti', v ? '1' : '0');
+
+  bool get tickSound => _metaBool('tickSound', false);
+  Future<void> setTickSound(bool v) async {
+    Sounds.enabled = v;
+    // Lets you hear what was switched on.
+    Sounds.tick();
+    await setMeta('tickSound', v ? '1' : '0');
   }
 
   /// Kept for the future "Remove ads" purchase (no ads in v1).
@@ -197,6 +227,7 @@ class AppState extends ChangeNotifier {
 
     await runWeeklyResetIfNeeded(notify: false);
     Haptics.enabled = hapticsEnabled;
+    Sounds.enabled = tickSound;
     loaded = true;
     _armMidnightTimer();
     notifyListeners();
@@ -351,7 +382,6 @@ class AppState extends ChangeNotifier {
       final e = entryOn(h, now);
       if (e.amount != null && e.mark == null) await setAmount(h, now, e.amount!);
     }
-    await _dropUnusedCategories();
     notifyListeners();
     _scheduleReminderSync();
     return h;
@@ -368,7 +398,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     await db.delete('habit_log', where: 'habitId = ?', whereArgs: [h.id]);
     await db.delete('habit', where: 'id = ?', whereArgs: [h.id]);
-    await _dropUnusedCategories();
     _scheduleReminderSync();
   }
 
@@ -456,17 +485,49 @@ class AppState extends ChangeNotifier {
     final c = HabitCategory(name: name, icon: icon, sortOrder: categories.isEmpty ? 0 : categories.last.sortOrder + 1);
     c.id = await db.insert('category', c.toMap()..remove('id'));
     categories.add(c);
+    notifyListeners();
     return c;
   }
 
-  /// A category exists only while a habit uses it, so there is no list to
-  /// clean up and a typing mistake goes away by itself.
-  Future<void> _dropUnusedCategories() async {
-    final used = {for (final h in habits) h.categoryId};
-    for (final c in categories.where((c) => !used.contains(c.id)).toList()) {
-      categories.remove(c);
-      await db.delete('category', where: 'id = ?', whereArgs: [c.id]);
+  /// Archived habits included.
+  List<Habit> habitsIn(HabitCategory c) => habits.where((h) => h.categoryId == c.id).toList();
+
+  bool hasCategoryNamed(String name, {HabitCategory? except}) =>
+      categories.any((c) => c != except && c.name.toLowerCase() == name.toLowerCase());
+
+  /// False when another category has this name.
+  Future<bool> renameCategory(HabitCategory c, String name) async {
+    if (hasCategoryNamed(name, except: c)) return false;
+    c.name = name;
+    notifyListeners();
+    await db.update('category', {'name': name}, where: 'id = ?', whereArgs: [c.id]);
+    return true;
+  }
+
+  /// Its habits stay, without a category.
+  Future<void> deleteCategory(HabitCategory c) async {
+    for (final h in habitsIn(c)) {
+      h.categoryId = null;
     }
+    categories.remove(c);
+    notifyListeners();
+    await db.transaction((txn) async {
+      await txn.update('habit', {'categoryId': null}, where: 'categoryId = ?', whereArgs: [c.id]);
+      await txn.delete('category', where: 'id = ?', whereArgs: [c.id]);
+    });
+  }
+
+  Future<void> reorderCategories(int oldIndex, int newIndex) async {
+    categories.insert(newIndex, categories.removeAt(oldIndex));
+    for (final (i, c) in categories.indexed) {
+      c.sortOrder = i;
+    }
+    notifyListeners();
+    await db.transaction((txn) async {
+      for (final c in categories) {
+        await txn.update('category', {'sortOrder': c.sortOrder}, where: 'id = ?', whereArgs: [c.id]);
+      }
+    });
   }
 
   // ---------------------------------------------------------------- tasks
@@ -477,6 +538,20 @@ class AppState extends ChangeNotifier {
     }
     return null;
   }
+
+  /// Open tasks with a reminder that is still to come, soonest first.
+  List<TaskItem> get tasksWithReminder {
+    final now = DateTime.now();
+    DateTime at(TaskItem t) => reminderAt(t.reminderDate, t.reminderTime!);
+    return tasks.where((t) => !t.isDone && t.reminderTime != null && at(t).isAfter(now)).toList()
+      ..sort((a, b) => at(a).compareTo(at(b)));
+  }
+
+  /// Habits, tasks and chore lists that will remind.
+  int get reminderCount =>
+      activeHabits.where((h) => h.reminderTime != null).length +
+      tasksWithReminder.length +
+      choreLists.where((l) => l.reminderTime != null).length;
 
   static int _compareToday(TaskItem a, TaskItem b) {
     final p = b.priority.index.compareTo(a.priority.index);

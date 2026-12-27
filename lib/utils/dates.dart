@@ -60,6 +60,12 @@ String weekdaysLabel(int mask, int weekStartDay) {
       .join(', ');
 }
 
+/// The moment of a reminder on the day [key].
+DateTime reminderAt(String key, int minutesFromMidnight) {
+  final d = parseDateKey(key);
+  return DateTime(d.year, d.month, d.day, minutesFromMidnight ~/ 60, minutesFromMidnight % 60);
+}
+
 String formatMinutes(int minutesFromMidnight) {
   final dt = DateTime(2000, 1, 1, minutesFromMidnight ~/ 60, minutesFromMidnight % 60);
   return DateFormat.jm().format(dt);

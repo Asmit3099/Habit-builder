@@ -58,6 +58,9 @@ MAKE IT YOURS
 **Screenshots (in order):** `store_assets/screenshots/1_today.png` … `6_stats.png` (1080×1920)
 **Icon:** `store_assets/play_icon_512.png` · **Feature graphic:** `store_assets/feature_graphic_1024x500.png`
 
+**Release notes for v1.4.0:**
+A new Settings page: five short groups, and every row shows what you have chosen. See all your reminders in one place, choose the page the app opens on, manage your categories, and turn confetti or a soft tick sound on or off. Archived habits are now in Settings.
+
 **Release notes for v1.3.2:**
 Survived is now green and Relapsed is red, everywhere in the app and on every widget. Fixed: the stopwatch clock is back in the middle.
 

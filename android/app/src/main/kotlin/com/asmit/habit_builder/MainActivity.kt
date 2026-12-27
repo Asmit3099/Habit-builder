@@ -6,6 +6,7 @@ import android.content.res.Resources
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.content.pm.PackageInfoCompat
 import com.asmit.habit_builder.widget.WidgetActions
 import com.asmit.habit_builder.widget.WidgetKind
@@ -64,6 +65,17 @@ class MainActivity : FlutterActivity() {
                 view("market://details?id=$packageName") ||
                     view("https://play.google.com/store/apps/details?id=$packageName"),
             )
+            "openUrl" -> result.success(view(call.arguments as String))
+            "openNotificationSettings" -> result.success(
+                start(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+                ),
+            )
+            "playSound" -> {
+                Sounds.play(applicationContext, if (call.arguments == "success") R.raw.success else R.raw.tick)
+                result.success(null)
+            }
             "requestReview" -> requestReview(result)
             "matchWindow" -> {
                 matchWindow(call.argument("mode")!!, call.argument("dark")!!)

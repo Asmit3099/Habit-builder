@@ -14,6 +14,7 @@ import 'habit_create_screen.dart';
 import 'habit_day_sheet.dart';
 import 'habit_detail_screen.dart';
 import 'home_actions.dart';
+import 'settings/archived_screen.dart';
 
 /// Every habit in three views: this week, a grid of ticks, a table of amounts.
 class HabitsScreen extends StatefulWidget {
@@ -130,18 +131,14 @@ class _HabitsScreenState extends State<HabitsScreen> with SingleTickerProviderSt
         _CategoryBar(categories: categories, chosen: chosen, onChanged: (id) => widget.category.value = id),
       if (habits.isEmpty) _nothing(view, filtered: chosen != null),
     ];
-    final archived = view == HabitsView.weekly && chosen == null ? state.archivedHabits : const <Habit>[];
     return ListView.builder(
       key: PageStorageKey(view),
       padding: barPadding(context, top: 8),
-      itemCount: head.length + habits.length + (archived.isEmpty ? 0 : 1),
+      itemCount: head.length + habits.length,
       itemBuilder: (context, i) {
         if (i < head.length) return head[i];
-        if (i < head.length + habits.length) {
-          final h = habits[i - head.length];
-          return _HabitCard(key: ValueKey(h.id), habit: h, view: view);
-        }
-        return _Archived(habits: archived);
+        final h = habits[i - head.length];
+        return _HabitCard(key: ValueKey(h.id), habit: h, view: view);
       },
     );
   }
@@ -161,8 +158,17 @@ class _HabitsScreenState extends State<HabitsScreen> with SingleTickerProviderSt
       HabitsView.weekly => EmptyState(
           icon: Icons.repeat,
           title: 'No active habits',
-          message: 'Your archived habits are below. Start a new one any time.',
-          actions: [_addButton()],
+          message: 'All your habits are archived. Bring one back, or start a new one.',
+          actions: [
+            _addButton(),
+            OutlinedButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ArchivedHabitsScreen()),
+              ),
+              child: const Text('See archived habits'),
+            ),
+          ],
         ),
       HabitsView.tick => EmptyState(
           icon: Icons.grid_view_rounded,
@@ -317,40 +323,4 @@ class _HabitCard extends StatelessWidget {
     }
     return h.scheduleLabel(state.weekStartDay);
   }
-}
-
-class _Archived extends StatefulWidget {
-  const _Archived({required this.habits});
-
-  final List<Habit> habits;
-
-  @override
-  State<_Archived> createState() => _ArchivedState();
-}
-
-class _ArchivedState extends State<_Archived> {
-  bool _open = false;
-
-  @override
-  Widget build(BuildContext context) => Column(
-        children: [
-          ListTile(
-            leading: Icon(_open ? Icons.expand_less : Icons.expand_more),
-            title: Text('Archived (${widget.habits.length})'),
-            onTap: () => setState(() => _open = !_open),
-          ),
-          if (_open)
-            for (final h in widget.habits)
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-                leading: Icon(habitIcon(h.icon), color: habitColor(context, h.color)),
-                title: Text(h.name),
-                trailing: const Icon(Icons.archive_outlined, semanticLabel: 'Archived'),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => HabitDetailScreen(habitId: h.id!)),
-                ),
-              ),
-        ],
-      );
 }

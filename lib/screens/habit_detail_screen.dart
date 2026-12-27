@@ -66,7 +66,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
               if (v == 'archive') {
                 await state.setHabitArchived(habit, !habit.archived);
                 if (context.mounted) {
-                  showSnack(context, habit.archived ? 'Habit archived' : 'Habit restored');
+                  showSnack(context, habit.archived ? 'Archived. Find it in Settings > Archived habits' : 'Habit restored');
                 }
               } else if (v == 'delete') {
                 final ok = await confirm(
@@ -84,7 +84,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
             itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'archive',
-                child: Text(habit.archived ? 'Unarchive' : 'Archive'),
+                child: Text(habit.archived ? 'Restore' : 'Archive'),
               ),
               const PopupMenuItem(value: 'delete', child: Text('Delete')),
             ],

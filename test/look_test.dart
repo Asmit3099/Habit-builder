@@ -10,6 +10,12 @@ import 'package:habit_builder/screens/habit_detail_screen.dart';
 import 'package:habit_builder/screens/habit_edit_screen.dart';
 import 'package:habit_builder/screens/home_shell.dart';
 import 'package:habit_builder/screens/onboarding_screen.dart';
+import 'package:habit_builder/screens/settings/about_screens.dart';
+import 'package:habit_builder/screens/settings/archived_screen.dart';
+import 'package:habit_builder/screens/settings/backup_screen.dart';
+import 'package:habit_builder/screens/settings/categories_screen.dart';
+import 'package:habit_builder/screens/settings/focus_settings_screen.dart';
+import 'package:habit_builder/screens/settings/reminders_screen.dart';
 import 'package:habit_builder/screens/settings_screen.dart';
 import 'package:habit_builder/screens/stats_screen.dart';
 import 'package:habit_builder/screens/theme_screen.dart';
@@ -97,7 +103,7 @@ void main() {
     testWidgets('stats and settings open from every tab', (tester) async {
       await showScreen(tester, await busyState(), const HomeShell());
       for (final tab in ['Today', 'Habits', 'Tasks']) {
-        for (final (button, title) in [('Stats', 'Best streaks'), ('Settings', 'Appearance')]) {
+        for (final (button, title) in [('Stats', 'Best streaks'), ('Settings', 'Look & feel')]) {
           await tester.tap(_tab(tab));
           await tester.pumpAndSettle();
           await tester.tap(find.byTooltip(button).hitTestable());
@@ -216,6 +222,14 @@ void main() {
     final screens = <String, Widget Function(AppState)>{
       'theme': (_) => const ThemeScreen(),
       'settings': (_) => const SettingsScreen(),
+      'focus settings': (_) => const FocusSettingsScreen(),
+      'reminders': (_) => const RemindersScreen(),
+      'default times': (_) => const DefaultTimesScreen(),
+      'backup': (_) => const BackupScreen(),
+      'categories': (_) => const CategoriesScreen(),
+      'archived habits': (_) => const ArchivedHabitsScreen(),
+      'privacy': (_) => const PrivacyScreen(),
+      "what's new": (_) => const WhatsNewScreen(),
       'stats': (_) => const StatsScreen(),
       'timer': (_) => const TimerScreen(),
       for (final (id, kind) in [(1, 'tick'), (5, 'quit'), (6, 'amount'), (7, 'weekly amount'), (8, 'counted')]) ...{
