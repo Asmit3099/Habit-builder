@@ -80,6 +80,9 @@ dependencies {
     // Google Play's own rating card. It talks to the Play Store app, so
     // Habit Builder still needs no internet permission.
     implementation("com.google.android.play:review:2.0.2")
+    // Google Play's own update page, for mandatory updates. Also through the
+    // Play Store app, without internet permission.
+    implementation("com.google.android.play:app-update:2.1.0")
     testImplementation("junit:junit:4.13.2")
 }
 

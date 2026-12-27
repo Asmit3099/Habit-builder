@@ -9,9 +9,11 @@ import 'app.dart';
 import 'data/app_state.dart';
 import 'data/database.dart';
 import 'screens/habit_detail_screen.dart';
+import 'services/app_update.dart';
 import 'services/focus_timer.dart';
 import 'services/native_bridge.dart';
 import 'services/notifications.dart';
+import 'ui/update_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,7 +36,10 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: state),
         ChangeNotifierProvider.value(value: timer),
       ],
-      child: const _Lifecycle(child: HabitBuilderApp()),
+      child: UpdateWatcher(
+        update: AppUpdate(isBusy: () => timer.state.isActive),
+        child: const _Lifecycle(child: HabitBuilderApp()),
+      ),
     ),
   );
 

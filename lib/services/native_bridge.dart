@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../data/app_state.dart';
 import '../ui/celebration.dart' show Sounds;
+import 'app_update.dart' show UpdateResult;
 
 /// Version and phone details, shown to the user before they go in a feedback email.
 class AppInfo {
@@ -114,6 +115,14 @@ class NativeBridge {
   /// Android's page for this app's notifications.
   static Future<bool> openNotificationSettings() async =>
       await _call<bool>('openNotificationSettings') ?? false;
+
+  /// Whether Google Play has a newer version. False when Play can't tell.
+  static Future<bool> updateWaiting() async => await _call<bool>('updateWaiting') ?? false;
+
+  /// Shows Google Play's full-screen update page. After an update, Play
+  /// starts the app again, so usually only the other results come back.
+  static Future<UpdateResult> startUpdate() async =>
+      UpdateResult.values.asNameMap()[await _call<String>('startUpdate')] ?? UpdateResult.failed;
 
   static Future<bool> requestReview() async => await _call<bool>('requestReview') ?? false;
 

@@ -11,6 +11,11 @@ import androidx.core.content.pm.PackageInfoCompat
 import com.asmit.habit_builder.widget.WidgetActions
 import com.asmit.habit_builder.widget.WidgetKind
 import com.asmit.habit_builder.widget.WidgetUpdater
+import com.google.android.play.core.appupdate.AppUpdateInfo
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.google.android.play.core.appupdate.AppUpdateOptions
+import com.google.android.play.core.install.model.AppUpdateType
+import com.google.android.play.core.install.model.UpdateAvailability
 import com.google.android.play.core.review.ReviewManagerFactory
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -77,6 +82,8 @@ class MainActivity : FlutterActivity() {
                 result.success(null)
             }
             "requestReview" -> requestReview(result)
+            "updateWaiting" -> updateWaiting(result)
+            "startUpdate" -> startUpdate(result)
             "matchWindow" -> {
                 matchWindow(call.argument("mode")!!, call.argument("dark")!!)
                 result.success(null)
@@ -132,6 +139,51 @@ class MainActivity : FlutterActivity() {
             } else {
                 result.success(false)
             }
+        }
+    }
+
+    /** False as well when Play can't tell, such as without a connection. */
+    private fun updateWaiting(result: MethodChannel.Result) {
+        // Play can't replace an APK from elsewhere: it is signed with another key.
+        // Asking for the update there would lock the user out for good.
+        if (installer() != "com.android.vending") return result.success(false)
+        AppUpdateManagerFactory.create(this).appUpdateInfo.addOnCompleteListener {
+            result.success(it.isSuccessful && isWaiting(it.result))
+        }
+    }
+
+    private fun installer(): String? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        packageManager.getInstallSourceInfo(packageName).installingPackageName
+    } else {
+        @Suppress("DEPRECATION")
+        packageManager.getInstallerPackageName(packageName)
+    }
+
+    private fun isWaiting(info: AppUpdateInfo): Boolean = when (info.updateAvailability()) {
+        UpdateAvailability.UPDATE_AVAILABLE -> info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)
+        // Started earlier and interrupted: Play's page has to be shown again.
+        UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS -> true
+        else -> false
+    }
+
+    /** Play's full-screen page. Answers with a name from UpdateResult in Dart. */
+    private fun startUpdate(result: MethodChannel.Result) {
+        val manager = AppUpdateManagerFactory.create(this)
+        manager.appUpdateInfo.addOnCompleteListener { found ->
+            if (!found.isSuccessful) {
+                result.success("failed")
+                return@addOnCompleteListener
+            }
+            manager.startUpdateFlow(found.result, this, AppUpdateOptions.defaultOptions(AppUpdateType.IMMEDIATE))
+                .addOnCompleteListener {
+                    result.success(
+                        when (if (it.isSuccessful) it.result else null) {
+                            RESULT_OK -> "done"
+                            RESULT_CANCELED -> "cancelled"
+                            else -> "failed"
+                        },
+                    )
+                }
         }
     }
 
