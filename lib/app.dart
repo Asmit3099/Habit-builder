@@ -9,6 +9,7 @@ import 'screens/home_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'services/native_bridge.dart';
 import 'ui/theme.dart';
+import 'ui/update_gate.dart';
 
 /// Lets a tap on a home screen widget open a habit from outside the widget tree.
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
@@ -45,7 +46,10 @@ class HabitBuilderApp extends StatelessWidget {
           builder: (context, child) {
             final brightness = Theme.of(context).brightness;
             NativeBridge.matchWindow(themeMode, dark: brightness == Brightness.dark);
-            return AnnotatedRegion<SystemUiOverlayStyle>(value: systemBars(brightness), child: child!);
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: systemBars(brightness),
+              child: UpdateGate(child: child!),
+            );
           },
           home: onboarded ? const HomeShell() : const OnboardingScreen(),
         );

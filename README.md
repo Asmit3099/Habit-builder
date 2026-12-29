@@ -66,6 +66,15 @@ The bundle is written to `build/app/outputs/bundle/release/app-release.aab`.
 - **For every release:** add the version to `lib/whats_new.dart`. A test fails when it is missing.
 - App lock and other fonts are planned for a later version.
 
+## Mandatory updates
+
+- Installs from Google Play must update: on start and on every return to the app, `lib/services/app_update.dart` asks Play for a newer version and opens Play's full-screen update page. Closing that page leaves `lib/ui/update_gate.dart` on screen until the app is updated.
+- Only apps that Play installed are checked. Play can't update an APK from GitHub, because it is signed with another key.
+- The app opens as usual when Play can't be asked (no connection), when an update fails, and while a focus session is running.
+- It uses `com.google.android.play:app-update`, which goes through the Play Store app and adds no permission.
+- **Every** version on Play is mandatory. Versions up to 1.4.0 don't have this check.
+- Play's own page only appears in builds installed from Play. Test it with internal testing: install one version from there, then upload one with a higher version code.
+
 ## Colour themes
 
 - Themes live in `lib/ui/palettes.dart`. To add one, add an `AppPalette` with a page, a card and two accents. `test/palettes_test.dart` fails if any text in it is hard to read.

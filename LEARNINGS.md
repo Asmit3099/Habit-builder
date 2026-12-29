@@ -167,6 +167,11 @@ Format: **Problem** → **Fix** → **Avoid next time**
 - **Problem:** "Expected 8:00 AM, actual 8:00 AM". `intl` puts a narrow space (`\u202f`) before AM and PM.
 - **Fix/Avoid:** replace `\u202f` before comparing times in tests.
 
+### 42. A test that waits for Android hangs forever
+- **Problem:** `await NativeBridge...` in a `testWidgets` test never came back, so the run went on until it was stopped. Without a mock, a method channel gets no reply in a test.
+- **Fix:** mock the channel. `setMockMessageHandler(name, (_) async => null)` stands for "nothing on Android listens" and gives `MissingPluginException`.
+- **Avoid:** run a new test file with `flutter test --timeout 30s` first.
+
 ## Installing on phones
 
 ### 23. "App not installed as package conflicts with an existing package"

@@ -23,6 +23,7 @@ import 'package:habit_builder/screens/timer_screen.dart';
 import 'package:habit_builder/services/focus_timer.dart';
 import 'package:habit_builder/services/timer_state.dart';
 import 'package:habit_builder/ui/palettes.dart';
+import 'package:habit_builder/ui/update_gate.dart';
 import 'package:provider/provider.dart';
 
 import 'fake_state.dart';
@@ -230,6 +231,7 @@ void main() {
       'archived habits': (_) => const ArchivedHabitsScreen(),
       'privacy': (_) => const PrivacyScreen(),
       "what's new": (_) => const WhatsNewScreen(),
+      'update needed': (_) => UpdateScreen(onUpdate: () {}),
       'stats': (_) => const StatsScreen(),
       'timer': (_) => const TimerScreen(),
       for (final (id, kind) in [(1, 'tick'), (5, 'quit'), (6, 'amount'), (7, 'weekly amount'), (8, 'counted')]) ...{
