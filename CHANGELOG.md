@@ -13,10 +13,11 @@ Every bug fix, new feature and improvement in Habit Builder, newest first. Use i
 
 ---
 
-## Not released yet: 1.6.0 (on the branch `app-locks`)
+## Not released yet: 1.6.0 (on the branch `dev`)
 
 | Date | Type | What changed | Why | Found by |
 |---|---|---|---|---|
+| 29 Dec 2026 | Improvement | A separate test version, "Habit Dev" with an orange icon, that is installed next to the app from Google Play. Nothing changes for users. | So new versions are tried on a real phone, side by side with the released one, before testers get them. | Owner |
 | 29 Dec 2026 | New feature | Alarms: a reminder for a habit or to-do can ring like an alarm clock, with sound and vibration until it is stopped, also in silent mode. Its page has Done, Snooze (10 minutes) and Stop. Habits and to-dos that are done already don't ring. | The owner asked for a real alarm, not only a notification. | Owner |
 | 29 Dec 2026 | New feature | Whole day: one page with all habits, to-dos and chores of the day in time order, with a line for the time now. Other days can be opened too, also ahead. | The owner asked for a view of the entire day. | Owner |
 | 29 Dec 2026 | Improvement | A to-do with a reminder but no time of its own stands at its reminder in the Today Timeline widget, not under "Any time". | So the widget and the new Whole day page show the same order. | Own testing |

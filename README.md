@@ -3,7 +3,7 @@
 Habits, to-dos, a focus timer and weekly-resetting chore lists on one Today screen.
 Fully offline Android app built with Flutter, from `PRD — Habit + Todo + Timer + Weekly Chores App (v1).docx`.
 
-- **Package name:** `com.asmit.habitbuilder` (in `android/app/build.gradle.kts`; it cannot change after the first upload)
+- **Package name:** `com.asmit.habitbuilder` (in `android/app/build.gradle.kts`; it cannot change after the first upload). The test version is `com.asmit.habitbuilder.dev`, see [Dev version](#dev-version)
 - **Min Android:** 8.0 (API 26) · **Target:** API 36 · **Compile:** API 37
 - **Storage:** SQLite (`sqflite`), Android Auto Backup, JSON export/import
 - **Monetisation:** none in v1. No ads, no purchases, no internet permission. See [Adding ads later](#adding-ads-later).
@@ -36,14 +36,35 @@ flutter test
 ```
 
 ```powershell
-cd android; ./gradlew :app:testDebugUnitTest
+cd android; ./gradlew :app:testDevDebugUnitTest
 ```
 
 ```powershell
-flutter build appbundle --release
+flutter build appbundle --release --flavor prod
 ```
 
-The bundle is written to `build/app/outputs/bundle/release/app-release.aab`.
+The bundle is written to `build/app/outputs/bundle/prodRelease/app-prod-release.aab`.
+
+## Dev version
+
+"Habit Dev" (orange icon) is the same code with its own package name, so it is installed next to Habit Builder from Google Play. Each has its own data, reminders, widgets and permissions.
+
+| | Habit Builder (`prod`) | Habit Dev (`dev`) |
+|---|---|---|
+| Package name | `com.asmit.habitbuilder` | `com.asmit.habitbuilder.dev` |
+| Branch | `main`: only what was released | `dev`: all new work |
+| For | Google Play | Trying changes on a phone |
+
+```powershell
+flutter build apk --release --flavor dev --build-name 1.6.0-dev.1
+```
+
+- The APK is written to `build/app/outputs/flutter-apk/app-dev-release.apk`. Count the number after `dev.` up with every build: Settings > Version shows it. A newer dev APK installs over the older one and keeps its data.
+- Without `--flavor`, every command uses `dev` (`default-flavor` in `pubspec.yaml`). Keep it that way: when the signature of an installed app differs, `flutter run` uninstalls that app with its data, and with `prod` that would be the real app. A bundle built with the wrong flavor can't do harm: Google Play refuses another package name.
+- The name and icon are in `android/app/src/dev/res`, and the name for texts inside the app is in `lib/config.dart`.
+- To test with real data: in Habit Builder, Settings > Backup > Export backup, then in Habit Dev, Settings > Backup > Import backup. Reminders then come from both apps.
+- Anything that needs Google Play can't be tried in Habit Dev: mandatory updates, the rating card and the store page. Use the internal testing track for those.
+- **To release:** merge `dev` into `main`, then follow [Build the bundle](#3-build-the-bundle).
 
 ## Kinds of habits
 
@@ -162,7 +183,7 @@ Back up the `.jks` file and the passwords somewhere safe (a password manager plu
 ### 3. Build the bundle
 
 1. Bump `version:` in `pubspec.yaml` for every upload (`1.0.0+1` → `1.0.1+2`; the number after `+` must always go up).
-2. `flutter build appbundle --release` (5–20 minutes).
+2. `flutter build appbundle --release --flavor prod` (5–20 minutes).
 3. Install a release build on a real phone and open every tab before uploading.
 
 ### 4. Play Console account

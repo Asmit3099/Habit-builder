@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../config.dart';
 import '../../data/app_state.dart';
 import '../../logic/app_lock.dart';
 import '../../models/models.dart';
@@ -249,7 +250,7 @@ class _AppPickerScreenState extends State<AppPickerScreen> {
                       ),
               ),
               const SettingsNote(
-                'Settings, the phone app, your home screen, Google Play and Habit Builder can always be opened.',
+                'Settings, the phone app, your home screen, Google Play and ${AppConfig.appName} can always be opened.',
               ),
               SafeArea(
                 top: false,
@@ -317,11 +318,11 @@ class _LockPermissionsScreenState extends State<LockPermissionsScreen> {
       body: ListView(
         padding: settingsPadding(context),
         children: [
-          const SettingsNote("Two switches in Android's settings. Find Habit Builder there, turn it on and come back."),
+          const SettingsNote("Two switches in Android's settings. Find ${AppConfig.appName} there, turn it on and come back."),
           _Permission(
             icon: Icons.visibility_outlined,
             title: 'See which app is open',
-            why: 'Android calls it "Usage access". Habit Builder compares the open app with your list and '
+            why: 'Android calls it "Usage access". ${AppConfig.appName} compares the open app with your list and '
                 'forgets it at once. Nothing is stored or sent.',
             on: a?.usage ?? false,
             onOpen: () => _open('usage'),
@@ -338,7 +339,7 @@ class _LockPermissionsScreenState extends State<LockPermissionsScreen> {
             _Permission(
               icon: Icons.alarm,
               title: 'Start on time',
-              why: 'Android calls it "Alarms & reminders". Without it, a lock can start late while Habit Builder is closed.',
+              why: 'Android calls it "Alarms & reminders". Without it, a lock can start late while ${AppConfig.appName} is closed.',
               on: false,
               onOpen: () => _open('alarm'),
             ),
@@ -349,7 +350,7 @@ class _LockPermissionsScreenState extends State<LockPermissionsScreen> {
             )
           else
             const SettingsNote(
-              'A switch is grey? Open the App info page of Habit Builder, tap the three dots, choose '
+              'A switch is grey? Open the App info page of ${AppConfig.appName}, tap the three dots, choose '
               '"Allow restricted settings" and try again.',
             ),
           const SettingsNote('While an app is locked, a quiet notification says so, if notifications are on. It goes away when all is done.'),

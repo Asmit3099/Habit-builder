@@ -22,7 +22,7 @@ Format: **Problem** → **Fix** → **Avoid next time**
 ### 3. Release builds take 5–23 minutes and outlive the 10-minute tool timeout
 - **Problem:** foreground `flutter build` calls timed out. A background build was killed when the session ended, so the work was lost. The first build also downloaded CMake 3.22.1.
 - **Fix:** run `flutter build ...` with `run_in_background` and wait for the completion notice. Don't stack polling/wait loops on top.
-- **Avoid:** always start Gradle builds in the background. Build a single ABI for emulator checks (`flutter build apk --release --target-platform android-x64`), and build the `.aab` only for the final output.
+- **Avoid:** always start Gradle builds in the background. Try the dev APK itself on the emulator, so that the file the owner gets is the one that was tested, and build the `.aab` only for the final output.
 
 ### 4. App crashed on launch in release only ("Habit Builder keeps stopping")
 - **Problem:** `Failed to create an instance of androidx.work.impl.WorkDatabase`. With `isMinifyEnabled = true`, R8 removed WorkManager's Room database class, which is created by reflection. WorkManager comes in through `google_mobile_ads`. `flutter analyze` and the unit tests passed; only running the release build showed it.
@@ -121,7 +121,7 @@ Format: **Problem** → **Fix** → **Avoid next time**
 
 ### 21. No `testReleaseUnitTest` task
 - **Problem:** `gradlew :app:testReleaseUnitTest` fails with "task not found": Android Gradle Plugin 9 only creates unit test tasks for the debug build.
-- **Fix/Avoid:** run `gradlew :app:testDebugUnitTest`.
+- **Fix/Avoid:** run `gradlew :app:testDevDebugUnitTest` (since the dev and prod versions, the flavor is part of the name).
 
 ### 22. Multi-line search and replace silently missed on CRLF files
 - **Problem:** an edit script matched single-line text but not multi-line text, because the target file had Windows line endings. Half the edits applied, and a build was started on the half-edited files.
@@ -244,6 +244,11 @@ Format: **Problem** → **Fix** → **Avoid next time**
 ### 48. A picture of a page from a test was never written
 - **Problem:** `matchesGoldenFile('C:/...png')` with `--update-goldens` passed, but there was no file: the drive letter was read as the scheme of a web address.
 - **Fix/Avoid:** `matchesGoldenFile(Uri.file('C:/...png'))`, and check that the file is there. Such pictures show a new page without a build.
+
+### 49. `flutter run` can delete the real app and its data from a phone
+- **Problem:** when an install fails because the installed copy has another signature (as the one from Google Play has), Flutter uninstalls it, data included, and installs again without asking (`installApp` in `flutter_tools/lib/src/android/android_device.dart`).
+- **Fix:** `default-flavor: dev` in `pubspec.yaml`, so a command without `--flavor` only ever touches Habit Dev.
+- **Avoid:** never run or install the `prod` flavor on the owner's phone.
 
 ## Database changes
 

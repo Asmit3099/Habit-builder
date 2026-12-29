@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/services.dart';
 
+import '../config.dart';
 import '../data/app_state.dart';
 import '../models/models.dart' show LinkedType;
 import '../ui/celebration.dart' show Sounds;
@@ -17,7 +18,7 @@ class AppInfo {
   final String android;
   final String phone;
 
-  String get summary => 'Habit Builder $version ($build), Android $android, $phone';
+  String get summary => '${AppConfig.appName} $version ($build), Android $android, $phone';
 }
 
 /// What Android lets app locks do.

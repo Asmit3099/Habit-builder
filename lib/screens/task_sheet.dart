@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config.dart';
 import '../data/app_state.dart';
 import '../models/models.dart';
 import '../services/notifications.dart';
@@ -92,7 +93,7 @@ class _TaskSheetState extends State<TaskSheet> {
     final ok = await NotificationService.ensureReminderPermissions(context, state);
     if (!mounted) return;
     if (!ok) {
-      showSnack(context, 'Notifications are off for Habit Builder. Turn them on in system settings.');
+      showSnack(context, 'Notifications are off for ${AppConfig.appName}. Turn them on in system settings.');
       return;
     }
     final t = await pickTime(context, _reminder ?? _time ?? state.defaultReminderTime);

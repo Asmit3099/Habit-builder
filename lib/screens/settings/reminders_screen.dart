@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../config.dart';
 import '../../data/app_state.dart';
 import '../../models/models.dart';
 import '../../services/native_bridge.dart';
@@ -127,12 +128,12 @@ class _RemindersScreenState extends State<RemindersScreen> {
         children: [
           if (_blocked)
             _Blocked(
-              text: 'Notifications are off for Habit Builder, so no reminder can reach you.',
+              text: 'Notifications are off for ${AppConfig.appName}, so no reminder can reach you.',
               onTurnOn: () => _turnOn(state),
             )
           else if (rings && !_canRing)
             _Blocked(
-              text: 'Android does not let Habit Builder ring now, so your alarms come as notifications.',
+              text: 'Android does not let ${AppConfig.appName} ring now, so your alarms come as notifications.',
               onTurnOn: () => _ring(state),
             ),
           if (habits.isEmpty && tasks.isEmpty && lists.isEmpty)

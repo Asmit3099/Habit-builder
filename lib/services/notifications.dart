@@ -4,6 +4,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../config.dart';
 import '../data/app_state.dart';
 import '../models/models.dart' show Habit, ScheduleType;
 import '../utils/dates.dart';
@@ -105,7 +106,7 @@ class NotificationService {
         context,
         title: 'On-time reminders',
         text: 'To deliver reminders at the exact minute you choose, allow '
-            '"Alarms & reminders" for Habit Builder on the next screen. '
+            '"Alarms & reminders" for ${AppConfig.appName} on the next screen. '
             'Without it, Android may deliver them a few minutes late.',
       );
       if (go) await android.requestExactAlarmsPermission();
@@ -142,7 +143,7 @@ class NotificationService {
       final go = await _explain(
         context,
         title: 'Let alarms ring',
-        text: 'An alarm has to ring at the exact minute. Allow "Alarms & reminders" for Habit Builder on the '
+        text: 'An alarm has to ring at the exact minute. Allow "Alarms & reminders" for ${AppConfig.appName} on the '
             'next screen.',
       );
       if (!go) return false;
@@ -155,7 +156,7 @@ class NotificationService {
       final go = await _explain(
         context,
         title: 'Show alarms on the lock screen',
-        text: 'Allow full-screen notifications for Habit Builder on the next screen, and an alarm fills the screen '
+        text: 'Allow full-screen notifications for ${AppConfig.appName} on the next screen, and an alarm fills the screen '
             'of a locked phone. Without it, the alarm still rings, and you stop it from its notification.',
       );
       if (go) await android.requestFullScreenIntentPermission();

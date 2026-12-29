@@ -64,6 +64,11 @@ dev_dependencies:
 # The following section is specific to Flutter packages.
 flutter:
 
+  # Without --flavor, commands use "Habit Dev". So `flutter run` can't touch the
+  # real app on a phone: Flutter uninstalls an app, with its data, when the
+  # signature differs. Builds for Google Play need `--flavor prod`.
+  default-flavor: dev
+
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.

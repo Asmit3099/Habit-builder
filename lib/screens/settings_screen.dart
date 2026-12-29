@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:provider/provider.dart';
 
+import '../config.dart';
 import '../data/app_state.dart';
 import '../services/native_bridge.dart';
 import '../services/notifications.dart';
@@ -259,7 +260,7 @@ class SettingsScreen extends StatelessWidget {
                     if (context.mounted) {
                       // A message would be hidden behind the sheet.
                       Navigator.pop(context);
-                      showSnack(context, 'Turn on notifications for Habit Builder first.');
+                      showSnack(context, 'Turn on notifications for ${AppConfig.appName} first.');
                     }
                     return;
                   }
@@ -291,7 +292,7 @@ class SettingsScreen extends StatelessWidget {
             children: [
               const Text(
                 'Some phones, such as Xiaomi, Oppo, Realme and Samsung, pause apps to save battery. '
-                'On the next screen, allow Habit Builder to run without limits.',
+                'On the next screen, allow ${AppConfig.appName} to run without limits.',
               ),
               const SizedBox(height: 16),
               FilledButton(

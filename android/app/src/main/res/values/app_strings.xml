@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- "Habit Dev" in the dev version: see src/dev/res. Same names in lib/config.dart. -->
+    <string name="app_name">Habit Builder</string>
+</resources>

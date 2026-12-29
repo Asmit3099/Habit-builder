@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart' show appFlavor;
+
 /// Release configuration.
 ///
 /// v1 ships with NO ads and NO purchases (decided 3 Dec 2026). The AdMob
@@ -6,7 +8,9 @@
 class AppConfig {
   AppConfig._();
 
-  static const String appName = 'Habit Builder';
+  /// The name on the phone. The dev version is installed next to the real app,
+  /// so texts that send people to Android's settings have to name the right one.
+  static const String appName = appFlavor == 'dev' ? 'Habit Dev' : 'Habit Builder';
 
   /// Where "Send feedback" goes. The same address as in the privacy policy.
   static const String feedbackEmail = 'infinity44212@gmail.com';

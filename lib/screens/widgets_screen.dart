@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config.dart';
 import '../data/app_state.dart';
 import '../models/models.dart';
 import '../services/native_bridge.dart';
@@ -11,7 +12,7 @@ class WidgetsScreen extends StatelessWidget {
   const WidgetsScreen({super.key});
 
   static const _manualSteps =
-      'Touch and hold an empty spot on your home screen, tap Widgets, then find Habit Builder.';
+      'Touch and hold an empty spot on your home screen, tap Widgets, then find ${AppConfig.appName}.';
 
   @override
   Widget build(BuildContext context) {

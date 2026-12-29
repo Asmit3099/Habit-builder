@@ -40,6 +40,20 @@ android {
         versionName = flutter.versionName
     }
 
+    // Two apps from the same code. "dev" has its own package name, so it is
+    // installed next to the app from Google Play, with its own data. Its name
+    // and icon are in src/dev/res.
+    flavorDimensions += "app"
+    productFlavors {
+        create("prod") {
+            dimension = "app"
+        }
+        create("dev") {
+            dimension = "app"
+            applicationIdSuffix = ".dev"
+        }
+    }
+
     signingConfigs {
         create("release") {
             if (keystorePropertiesFile.exists()) {

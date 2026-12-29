@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config.dart';
 import '../data/app_state.dart';
 import '../models/models.dart';
 import '../services/notifications.dart';
@@ -61,7 +62,7 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
     final granted = await NotificationService.ensureReminderPermissions(context, state);
     if (!mounted) return;
     if (!granted) {
-      showSnack(context, 'Notifications are off for Habit Builder. Turn them on in system settings.');
+      showSnack(context, 'Notifications are off for ${AppConfig.appName}. Turn them on in system settings.');
       return;
     }
     final t = await pickTime(context, state.defaultReminderTime);

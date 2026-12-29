@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../config.dart';
 import '../../data/app_state.dart';
 import '../../logic/app_lock.dart';
 import '../../models/models.dart';
@@ -97,7 +98,7 @@ class _AppLocksScreenState extends State<AppLocksScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Android does not let Habit Builder lock apps yet, so nothing is locked.',
+                            'Android does not let ${AppConfig.appName} lock apps yet, so nothing is locked.',
                             style: TextStyle(color: scheme.onErrorContainer),
                           ),
                           const SizedBox(height: 8),
@@ -122,9 +123,9 @@ class _AppLocksScreenState extends State<AppLocksScreen> {
                 if (_allowed?.canLock ?? false)
                   SettingsNote(
                     _allowed!.alarm
-                        ? 'If an app opens although it is locked, your phone may have stopped Habit Builder to save '
+                        ? 'If an app opens although it is locked, your phone may have stopped ${AppConfig.appName} to save '
                             'battery. See Settings, Reminders arriving late?'
-                        : 'Allow alarms for Habit Builder, so that locks also start on time while it is closed.',
+                        : 'Allow alarms for ${AppConfig.appName}, so that locks also start on time while it is closed.',
                   ),
                 if (_allowed != null && _allowed!.canLock && !_allowed!.alarm)
                   Align(

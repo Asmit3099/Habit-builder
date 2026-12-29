@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dev version replaces these strings of the real app. -->
+<resources>
+    <string name="app_name">Habit Dev</string>
+    <string name="widget_open_app">Tap to open Habit Dev</string>
+    <string name="widget_config_empty">Add a habit in Habit Dev first, then add the widget again.</string>
+    <string name="widget_config_open">Open Habit Dev</string>
+</resources>
