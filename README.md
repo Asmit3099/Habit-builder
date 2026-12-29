@@ -85,7 +85,7 @@ Settings > App locks keeps chosen apps closed until a habit is done for the day,
 - Only apps that Play installed are checked. Play can't update an APK from GitHub, because it is signed with another key.
 - The app opens as usual when Play can't be asked (no connection), when an update fails, and while a focus session is running.
 - It uses `com.google.android.play:app-update`, which goes through the Play Store app and adds no permission.
-- **Every** version on Play is mandatory. Versions up to 1.4.0 don't have this check.
+- **Every** version on Play is mandatory. Versions up to 1.4.0 don't have this check. To reach them, use Play Console: **App bundle explorer > Recovery tools > Prompt users to update**, and choose the old bundle. Google then shows a full-screen prompt at every cold start, which people can still dismiss.
 - Play's own page only appears in builds installed from Play. Test it with internal testing: install one version from there, then upload one with a higher version code.
 
 ## Colour themes
