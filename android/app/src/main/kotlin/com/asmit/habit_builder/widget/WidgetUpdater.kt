@@ -20,6 +20,7 @@ import android.widget.RemoteViews
 import androidx.core.graphics.ColorUtils
 import androidx.core.widget.RemoteViewsCompat
 import com.asmit.habit_builder.R
+import com.asmit.habit_builder.alarm.Alarms
 import com.asmit.habit_builder.lock.AppLocks
 import java.time.LocalDate
 import java.time.LocalTime
@@ -83,6 +84,8 @@ object WidgetUpdater {
     }
 
     fun updateAll(context: Context) {
+        // A finished habit must not ring any more, and a new time has to be set.
+        Alarms.sync(context)
         val manager = AppWidgetManager.getInstance(context)
         for (kind in WidgetKind.entries) {
             val ids = manager.getAppWidgetIds(ComponentName(context, kind.provider))
@@ -710,7 +713,8 @@ object WidgetUpdater {
             } + store.tasksForToday().map {
             Entry(
                 WidgetActions.TASK, it.id, it.title, if (it.priority == 2) "High priority" else "To-do",
-                WidgetIcons.TASK, accent, it.dueTime,
+                // Same as the app's full-day view (dayPlan in day_screen.dart).
+                WidgetIcons.TASK, accent, it.dueTime ?: it.reminderTime,
                 overdue = !it.done && it.dueDate != null && it.dueDate.isBefore(today), priority = it.priority, done = it.done,
                 button = checkButton(context, it.title, it.done),
                 tap = WidgetActions.tickExtras(WidgetActions.TASK, it.id, !it.done),

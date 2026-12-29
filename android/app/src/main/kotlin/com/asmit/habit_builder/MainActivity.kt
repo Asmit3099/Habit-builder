@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.pm.PackageInfoCompat
+import com.asmit.habit_builder.alarm.Alarms
 import com.asmit.habit_builder.lock.AppLocks
 import com.asmit.habit_builder.widget.WidgetActions
 import com.asmit.habit_builder.widget.WidgetKind
@@ -86,6 +87,7 @@ class MainActivity : FlutterActivity() {
                     ),
                 )
             }
+            "canFillLockScreen" -> result.success(Alarms.canFillLockScreen(this))
             "openLockSettings" -> result.success(AppLocks.settingsFor(this, call.arguments as String).any(::start))
             "lockableApps" -> inBackground(result) { AppLocks.installedApps(this).toMap() }
             "appIcon" -> inBackground(result) { AppLocks.icon(this, call.arguments as String) }

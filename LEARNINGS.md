@@ -231,6 +231,20 @@ Format: **Problem** → **Fix** → **Avoid next time**
 - **Problem:** scrolling measured 100 ms per frame while five test processes ran at once, and 11 to 20 ms alone.
 - **Fix/Avoid:** measure speed alone and after a warm-up scroll, and keep the limit in the shared test wide (250 ms). It is there to catch a grid that has become many times slower, not to prove 60 frames a second.
 
+### 46. "Semantics are not enabled" stopped a whole test file from loading
+- **Problem:** `final add = find.bySemanticsLabel('Add');` in the body of a `group` failed, and none of the tests in that file ran. This finder only works while a test is running.
+- **Fix:** make it a function: `Finder add() => find.bySemanticsLabel('Add');`.
+- **Avoid:** also look for icons inside their button (`find.descendant`). Habit rows use the same plus and cross as the add button.
+
+### 47. "flutter has exited unexpectedly: PathExistsException" with two test runs at once
+- **Problem:** two `flutter test` commands started at the same moment both copied `build/unit_test_assets/NativeAssetsManifest.json`. One crashed before running any test, and left a `flutter_01.log` in the project.
+- **Fix:** run the crashed part again and delete the log.
+- **Avoid:** give one `flutter test` several files (it runs them in parallel by itself), or start separate runs about 10 seconds apart. Check the exit code of every part.
+
+### 48. A picture of a page from a test was never written
+- **Problem:** `matchesGoldenFile('C:/...png')` with `--update-goldens` passed, but there was no file: the drive letter was read as the scheme of a web address.
+- **Fix/Avoid:** `matchesGoldenFile(Uri.file('C:/...png'))`, and check that the file is there. Such pictures show a new page without a build.
+
 ## Database changes
 
 ### 32. Widgets draw before the app has upgraded the database

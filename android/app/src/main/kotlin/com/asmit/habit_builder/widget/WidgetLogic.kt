@@ -38,6 +38,8 @@ data class Habit(
     val target: Double? = null,
     val targetPerWeek: Boolean = false,
     val step: Double? = null,
+    /** The reminder rings until it is stopped. */
+    val alarm: Boolean = false,
 ) {
     val isQuit get() = kind == Kind.QUIT
     val isMeasure get() = kind == Kind.MEASURE

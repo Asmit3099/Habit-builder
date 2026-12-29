@@ -25,6 +25,7 @@ class Habit {
     this.weekdays = everyDayMask,
     this.timesPerWeek = 3,
     this.reminderTime,
+    this.alarm = false,
     this.archived = false,
     required this.createdAt,
     this.sortOrder = 0,
@@ -53,10 +54,14 @@ class Habit {
   int weekdays;
   int timesPerWeek;
   int? reminderTime;
+
+  /// The reminder rings until it is stopped, instead of a notification.
+  bool alarm;
   bool archived;
   String createdAt;
   int sortOrder;
 
+  bool get rings => alarm && reminderTime != null;
   bool get isQuit => type == HabitType.quit;
   bool get isMeasure => type == HabitType.measure;
 
@@ -119,6 +124,7 @@ class Habit {
         'weekdays': weekdays,
         'timesPerWeek': timesPerWeek,
         'reminderTime': reminderTime,
+        'alarm': alarm ? 1 : 0,
         'archived': archived ? 1 : 0,
         'createdAt': createdAt,
         'sortOrder': sortOrder,
@@ -142,6 +148,7 @@ class Habit {
         weekdays: (m['weekdays'] as int?) ?? everyDayMask,
         timesPerWeek: (m['timesPerWeek'] as int?) ?? 3,
         reminderTime: m['reminderTime'] as int?,
+        alarm: m['alarm'] == 1,
         archived: (m['archived'] as int? ?? 0) == 1,
         createdAt: m['createdAt'] as String,
         sortOrder: (m['sortOrder'] as int?) ?? 0,
@@ -177,6 +184,7 @@ class TaskItem {
     this.dueTime,
     this.priority = Priority.medium,
     this.reminderTime,
+    this.alarm = false,
     this.completedAt,
     required this.createdAt,
   });
@@ -187,10 +195,14 @@ class TaskItem {
   int? dueTime;
   Priority priority;
   int? reminderTime;
+
+  /// The reminder rings until it is stopped, instead of a notification.
+  bool alarm;
   String? completedAt; // ISO-8601 local timestamp
   String createdAt;
 
   bool get isDone => completedAt != null;
+  bool get rings => alarm && reminderTime != null;
 
   /// Day the reminder fires on: the due date, or the creation day.
   String get reminderDate => dueDate ?? createdAt.substring(0, 10);
@@ -202,6 +214,7 @@ class TaskItem {
         'dueTime': dueTime,
         'priority': priority.index,
         'reminderTime': reminderTime,
+        'alarm': alarm ? 1 : 0,
         'completedAt': completedAt,
         'createdAt': createdAt,
       };
@@ -213,6 +226,7 @@ class TaskItem {
         dueTime: m['dueTime'] as int?,
         priority: Priority.values[((m['priority'] as int?) ?? 1).clamp(0, 2)],
         reminderTime: m['reminderTime'] as int?,
+        alarm: m['alarm'] == 1,
         completedAt: m['completedAt'] as String?,
         createdAt: m['createdAt'] as String,
       );

@@ -4,15 +4,16 @@ import 'package:provider/provider.dart';
 
 import '../data/app_state.dart';
 import '../models/models.dart';
+import '../ui/add_menu.dart';
 import '../ui/common.dart';
 import '../ui/habit_controls.dart';
 import '../ui/palettes.dart';
 import '../ui/pill_nav.dart';
 import '../utils/dates.dart';
 import 'chores_screen.dart';
+import 'day_screen.dart';
 import 'habit_create_screen.dart';
-import 'habit_day_sheet.dart';
-import 'habit_detail_screen.dart';
+import 'habit_row.dart';
 import 'home_actions.dart';
 import 'settings/backup_screen.dart';
 import 'task_sheet.dart';
@@ -53,6 +54,21 @@ class _TodayScreenState extends State<TodayScreen> {
         selected: day,
         onSelect: (d) => setState(() => _selected = d == today ? null : d),
       ),
+      if (!state.isEmpty)
+        Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: TextButton.icon(
+              icon: const Icon(Icons.view_timeline_outlined, size: 18),
+              label: const Text('Whole day'),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => DayScreen(day: _selected)),
+              ),
+            ),
+          ),
+        ),
       if (!isToday)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -103,7 +119,7 @@ class _TodayScreenState extends State<TodayScreen> {
       if (habits.isNotEmpty) {
         children.add(const SectionHeader('Habits'));
         for (final h in habits) {
-          children.add(_HabitRow(habit: h, day: day, enabled: canEdit));
+          children.add(HabitRow(habit: h, day: day, enabled: canEdit));
         }
       }
       if (overdue.isNotEmpty || todayTasks.isNotEmpty || doneTasks.isNotEmpty) {
@@ -181,184 +197,22 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 }
 
-/// The add button on Today: a task, a habit or a chore list.
-void showAddMenu(BuildContext context) {
-  showModalBottomSheet(
-    context: context,
-    showDragHandle: true,
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Row(
-          children: [
-            _AddOption(
-              icon: Icons.task_alt,
-              label: 'Task',
-              onTap: () {
-                Navigator.pop(ctx);
-                showTaskSheet(context);
-              },
-            ),
-            const SizedBox(width: 12),
-            _AddOption(
-              icon: Icons.repeat,
-              label: 'Habit',
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const HabitCreateScreen()));
-              },
-            ),
-            const SizedBox(width: 12),
-            _AddOption(
-              icon: Icons.cleaning_services_outlined,
-              label: 'Chore list',
-              onTap: () {
-                Navigator.pop(ctx);
-                showChoreListEditor(context);
-              },
-            ),
-          ],
+/// The add button on Today: a task, a habit or a chore list, in a small menu
+/// above the button. Completes when the menu is closed.
+Future<void> showAddMenu(BuildContext context, GlobalKey button) => showAddMenuAbove(
+      context,
+      button: button,
+      label: 'Add',
+      items: [
+        AddMenuItem(Icons.task_alt, 'Task', () => showTaskSheet(context)),
+        AddMenuItem(
+          Icons.repeat,
+          'Habit',
+          () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HabitCreateScreen())),
         ),
-      ),
-    ),
-  );
-}
-
-class _AddOption extends StatelessWidget {
-  const _AddOption({required this.icon, required this.label, required this.onTap});
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Expanded(
-      child: Material(
-        color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20),
-            child: Column(
-              children: [
-                Icon(icon, size: 30, color: scheme.onSecondaryContainer),
-                const SizedBox(height: 8),
-                Text(label, style: TextStyle(color: scheme.onSecondaryContainer, fontWeight: FontWeight.w600)),
-              ],
-            ),
-          ),
-        ),
-      ),
+        AddMenuItem(Icons.cleaning_services_outlined, 'Chore list', () => showChoreListEditor(context)),
+      ],
     );
-  }
-}
-
-class _HabitRow extends StatelessWidget {
-  const _HabitRow({required this.habit, required this.day, required this.enabled});
-
-  final Habit habit;
-  final DateTime day;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final state = context.read<AppState>();
-    final e = state.entryOn(habit, day);
-    final done = e.done;
-    final s = state.streakFor(habit);
-    final quit = habit.isQuit;
-    final color = habitColor(context, habit.color);
-    final t = Theme.of(context);
-    final scheme = t.colorScheme;
-    final text = dayText(state, habit, day) ??
-        (s.current > 0
-            ? null
-            : s.best > 0
-                ? 'Best ${s.best}${s.unit}. Start a new run today'
-                : 'Start your streak today');
-    final onOpen = enabled ? () => showHabitDay(context, habit, day) : null;
-    final icon = Padding(
-      padding: const EdgeInsets.all(12),
-      child: Icon(habitIcon(habit.icon), color: color),
-    );
-    // Once there is an amount it can be changed or taken back here.
-    final trailing = enabled && habit.isMeasure && (e.amount ?? 0) > 0
-        ? IconButton(
-            tooltip: 'Edit or reset ${habit.name}',
-            icon: Icon(Icons.edit_outlined, color: color),
-            onPressed: onOpen,
-          )
-        : quit
-            ? const SizedBox(width: 8)
-            : icon;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: AnimatedContainer(
-        duration: motion(context, 250),
-        decoration: habitDayCard(context, habit, e),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => HabitDetailScreen(habitId: habit.id!)),
-            ),
-            onLongPress: onOpen,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 60),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        if (quit)
-                          icon
-                        else
-                          HabitButton(habit: habit, day: day, enabled: enabled, onLongPress: onOpen),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(habit.name,
-                                  style: t.textTheme.bodyLarge?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: done ? scheme.onSurfaceVariant : null,
-                                  )),
-                              if (text != null)
-                                Text(text, style: t.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-                            ],
-                          ),
-                        ),
-                        if (s.current > 0) ...[
-                          const SizedBox(width: 8),
-                          StreakChip(count: s.current, unit: s.unit),
-                        ],
-                        trailing,
-                      ],
-                    ),
-                    if (quit)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
-                        child: QuitButtons(habit: habit, day: day, enabled: enabled),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// Seven days of the current week; each shows a mini ring of habit progress.
 class _WeekStrip extends StatelessWidget {

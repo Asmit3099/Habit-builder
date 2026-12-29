@@ -12,7 +12,7 @@ class AppDatabase {
 
   final Database db;
 
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
   static const String fileName = 'habit_builder.db';
 
   /// Tables in dependency order (used by export/import).
@@ -159,6 +159,11 @@ class AppDatabase {
         startTime INTEGER NOT NULL DEFAULT 0,
         enabled INTEGER NOT NULL DEFAULT 1
       )''',
+    ],
+    4: [
+      // 1: the reminder rings like an alarm clock.
+      'ALTER TABLE habit ADD COLUMN alarm INTEGER NOT NULL DEFAULT 0',
+      'ALTER TABLE task ADD COLUMN alarm INTEGER NOT NULL DEFAULT 0',
     ],
   };
 }

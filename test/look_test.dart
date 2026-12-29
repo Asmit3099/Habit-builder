@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:habit_builder/app.dart';
 import 'package:habit_builder/data/app_state.dart';
 import 'package:habit_builder/models/models.dart';
+import 'package:habit_builder/screens/day_screen.dart';
 import 'package:habit_builder/screens/habit_create_screen.dart';
 import 'package:habit_builder/screens/habit_day_sheet.dart';
 import 'package:habit_builder/screens/habit_detail_screen.dart';
@@ -20,6 +21,7 @@ import 'package:habit_builder/screens/settings/focus_settings_screen.dart';
 import 'package:habit_builder/screens/settings/reminders_screen.dart';
 import 'package:habit_builder/screens/settings_screen.dart';
 import 'package:habit_builder/screens/stats_screen.dart';
+import 'package:habit_builder/screens/task_sheet.dart';
 import 'package:habit_builder/screens/theme_screen.dart';
 import 'package:habit_builder/screens/timer_screen.dart';
 import 'package:habit_builder/services/focus_timer.dart';
@@ -152,6 +154,106 @@ void main() {
     });
   });
 
+  group('add menu on Today', () {
+    // A function: outside a test, semantics can't be searched yet.
+    Finder add() => find.bySemanticsLabel('Add');
+    const labels = ['Task', 'Habit', 'Chore list'];
+
+    /// The icon on the button itself. Habit rows use a plus and a cross too.
+    Finder icon(IconData i) => find.descendant(of: find.byTooltip('Add'), matching: find.byIcon(i));
+
+    /// The menu around its three rows.
+    Rect menu(WidgetTester tester) => tester.getRect(
+        find.ancestor(of: find.text('Chore list'), matching: find.byType(SingleChildScrollView)).first);
+
+    testWidgets('stands right above the button and leaves the page in view', (tester) async {
+      for (final size in [smallPhone, phone]) {
+        for (final scale in [1.0, 2.0]) {
+          await showScreen(tester, await busyState(), const HomeShell(), size: size, textScale: scale);
+          final button = tester.getRect(add());
+          await tester.tap(add());
+          await tester.pumpAndSettle();
+          final m = menu(tester);
+          final reason = '$size at $scale: $m above $button';
+          expect(m.right, button.right, reason: reason);
+          expect(button.top - m.bottom, inInclusiveRange(4, 16), reason: reason);
+          expect(m.left >= 0 && m.top >= 24, isTrue, reason: reason);
+          if (scale == 1) expect(m.width * m.height, lessThan(size.width * size.height * 0.2), reason: reason);
+          for (var i = 0; i < labels.length; i++) {
+            final row = tester.getRect(find.ancestor(of: find.text(labels[i]), matching: find.byType(InkWell)).first);
+            expect(row.height, greaterThanOrEqualTo(48), reason: labels[i]);
+            if (i > 0) expect(row.top, greaterThan(tester.getRect(find.text(labels[i - 1])).bottom));
+          }
+          await tester.tapAt(const Offset(20, 100));
+          await tester.pumpAndSettle();
+          expect(find.text('Chore list'), findsNothing);
+        }
+      }
+    });
+
+    testWidgets('every row opens its page', (tester) async {
+      await showScreen(tester, await busyState(), const HomeShell());
+      for (final (row, page) in [
+        ('Task', find.byType(TaskSheet)),
+        ('Habit', find.byType(HabitCreateScreen)),
+        ('Chore list', find.text('Create list')),
+      ]) {
+        await tester.tap(add());
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(row));
+        await tester.pumpAndSettle();
+        expect(page, findsOneWidget, reason: row);
+        Navigator.pop(tester.element(page));
+        await tester.pumpAndSettle();
+        expect(icon(Icons.close_rounded), findsNothing, reason: row);
+      }
+    });
+
+    testWidgets('back and a second tap on the button close it', (tester) async {
+      await showScreen(tester, await busyState(), const HomeShell());
+      final button = tester.getCenter(add());
+      for (final close in [() => tester.binding.handlePopRoute(), () => tester.tapAt(button)]) {
+        await tester.tapAt(button);
+        await tester.pumpAndSettle();
+        expect(find.text('Chore list'), findsOneWidget);
+        expect(icon(Icons.close_rounded), findsOneWidget);
+        await close();
+        await tester.pumpAndSettle();
+        expect(find.text('Chore list'), findsNothing);
+        expect(icon(Icons.add_rounded), findsOneWidget);
+      }
+    });
+
+    testWidgets('follows the button when the phone is turned', (tester) async {
+      await showScreen(tester, await busyState(), const HomeShell(), textScale: 2);
+      await tester.tap(add());
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(640, 320);
+      await tester.pumpAndSettle();
+      final button = tester.getRect(icon(Icons.close_rounded));
+      final m = menu(tester);
+      expect(m.top >= 24 && m.bottom < button.top, isTrue, reason: '$m above $button');
+      expect(m.right, greaterThan(button.right));
+      await tester.ensureVisible(find.text('Chore list'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chore list'));
+      await tester.pumpAndSettle();
+      expect(find.text('Create list'), findsOneWidget);
+    });
+
+    testWidgets('opens at once when animations are off', (tester) async {
+      await showScreen(tester, await busyState(), const HomeShell(), still: true);
+      await tester.tap(add());
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Chore list').hitTestable(), findsOneWidget);
+      // The button's ripple still runs, so compare the menu with its final size.
+      final m = menu(tester);
+      await tester.pumpAndSettle();
+      expect(menu(tester), m);
+    });
+  });
+
   testWidgets('system bar icons match the theme, not the phone', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = phone;
@@ -227,7 +329,29 @@ void main() {
       'theme': (_) => const ThemeScreen(),
       'settings': (_) => const SettingsScreen(),
       'focus settings': (_) => const FocusSettingsScreen(),
-      'reminders': (_) => const RemindersScreen(),
+      'reminders': (s) {
+        s.habitById(2)!
+          ..reminderTime = 480
+          ..alarm = true;
+        return const RemindersScreen();
+      },
+      'whole day': (s) {
+        s.habitById(1)!.reminderTime = 0;
+        s.habitById(5)!.reminderTime = 1439;
+        s.habitById(6)!.reminderTime = 1439;
+        s.choreLists.single.reminderTime = 600;
+        return const DayScreen();
+      },
+      'whole day without times': (s) {
+        s.tasks = [];
+        return const DayScreen();
+      },
+      'whole day in another year': (_) => DayScreen(day: DateTime(DateTime.now().year + 1, 9, 30)),
+      'task with an alarm': (s) => Scaffold(body: TaskSheet(task: s.tasks[1]..alarm = true)),
+      'edit habit with an alarm': (s) => HabitEditScreen(
+          habit: s.habitById(2)!
+            ..reminderTime = 480
+            ..alarm = true),
       'default times': (_) => const DefaultTimesScreen(),
       'backup': (_) => const BackupScreen(),
       'categories': (_) => const CategoriesScreen(),

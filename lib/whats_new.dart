@@ -6,6 +6,10 @@ const List<(String, List<String>)> whatsNew = [
     [
       'App locks: keep the apps that distract you closed until a habit or to-do is done. Settings > App locks.',
       'Tick the habit right on the lock page, start a focus session, or take a 5-minute break.',
+      'Alarms: a reminder for a habit or to-do can ring until you stop it. Turn on "Ring like an alarm" where you '
+          'set the reminder.',
+      'Whole day: everything for the day in time order, also for the days ahead. Open it from Today.',
+      'The + button on Today opens a small menu right above it, so your day stays in view.',
     ],
   ),
   (

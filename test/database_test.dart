@@ -136,6 +136,23 @@ void main() {
       expect(await _schema((await _open()).db), freshSchema);
     });
 
+    test('an alarm is stored, and is off for what was there before', () async {
+      await _makeOldDatabase();
+      final s = await _open();
+      expect([...s.habits.map((h) => h.alarm), ...s.tasks.map((t) => t.alarm)], everyElement(isFalse));
+
+      final h = s.habitById(1)!
+        ..reminderTime = 420
+        ..alarm = true;
+      await s.saveHabit(h);
+      await s.saveTask(TaskItem(title: 'Wake up', reminderTime: 420, alarm: true, createdAt: _day(0)));
+      await s.load();
+      expect(s.habitById(1)!.rings, isTrue);
+      expect(s.habitById(1)!.copy().alarm, isTrue);
+      expect(s.tasks.singleWhere((t) => t.title == 'Wake up').rings, isTrue);
+      expect(s.habitById(2)!.rings, isFalse);
+    });
+
     test('1.2.0 data keeps every habit, tick and streak', () async {
       await _makeOldDatabase();
       final s = await _open();

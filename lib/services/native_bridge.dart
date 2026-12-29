@@ -150,6 +150,9 @@ class NativeBridge {
         : LockPermissions(usage: m['usage'] == true, overlay: m['overlay'] == true, alarm: m['alarm'] == true);
   }
 
+  /// Whether an alarm may open its page by itself on a locked phone.
+  static Future<bool> canFillLockScreen() async => await _call<bool>('canFillLockScreen') ?? true;
+
   /// Android's page for 'usage', 'overlay' or 'alarm'.
   static Future<bool> openLockSettings(String permission) async =>
       await _call<bool>('openLockSettings', permission) ?? false;

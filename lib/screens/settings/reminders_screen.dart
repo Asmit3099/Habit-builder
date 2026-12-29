@@ -5,6 +5,7 @@ import '../../data/app_state.dart';
 import '../../models/models.dart';
 import '../../services/native_bridge.dart';
 import '../../services/notifications.dart';
+import '../../ui/alarm_switch.dart';
 import '../../ui/common.dart';
 import '../../ui/settings_ui.dart';
 import '../../utils/dates.dart';
@@ -19,6 +20,7 @@ class RemindersScreen extends StatefulWidget {
 
 class _RemindersScreenState extends State<RemindersScreen> {
   bool _blocked = false;
+  bool _canRing = true;
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -37,7 +39,12 @@ class _RemindersScreenState extends State<RemindersScreen> {
 
   Future<void> _check() async {
     final blocked = !await NotificationService.allowed();
-    if (mounted && blocked != _blocked) setState(() => _blocked = blocked);
+    final canRing = blocked || await NotificationService.canRing();
+    if (!mounted || blocked == _blocked && canRing == _canRing) return;
+    setState(() {
+      _blocked = blocked;
+      _canRing = canRing;
+    });
   }
 
   Future<void> _turnOn(AppState state) async {
@@ -48,6 +55,16 @@ class _RemindersScreenState extends State<RemindersScreen> {
 
   Future<void> _saveHabit(AppState state, Habit h, int? time) =>
       state.saveHabit((state.habitById(h.id) ?? h).copy()..reminderTime = time);
+
+  Future<void> _ring(AppState state) async {
+    if (await allowAlarm(context) && !await NotificationService.canRing()) {
+      // Only the alarms are blocked, among this app's notifications.
+      await NativeBridge.openNotificationSettings();
+    }
+    await _check();
+    // Alarms that came as notifications until now ring again.
+    await NotificationService.syncAll(state);
+  }
 
   Future<void> _add(AppState state, Habit h) async {
     final time = await pickTime(context, state.defaultReminderTime);
@@ -63,9 +80,19 @@ class _RemindersScreenState extends State<RemindersScreen> {
     required String when,
     required int time,
     required Future<void> Function(int? time) save,
+    bool alarm = false,
+    Future<void> Function(bool alarm)? saveAlarm,
     Color? color,
   }) =>
       _ReminderRow(
+        alarm: alarm,
+        onAlarm: saveAlarm == null
+            ? null
+            : () async {
+                if (!alarm && !await allowAlarm(context)) return;
+                await saveAlarm(!alarm);
+                await _check();
+              },
         icon: icon,
         color: color,
         name: name,
@@ -89,6 +116,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
       ..sort((a, b) => byTime(a.reminderTime, b.reminderTime));
     final without = state.activeHabits.where((h) => h.reminderTime == null).toList();
     final tasks = state.tasksWithReminder;
+    final rings = habits.any((h) => h.alarm) || tasks.any((t) => t.alarm);
     final lists = state.choreLists.where((l) => l.reminderTime != null).toList()
       ..sort((a, b) => byTime(a.reminderTime, b.reminderTime));
 
@@ -98,23 +126,14 @@ class _RemindersScreenState extends State<RemindersScreen> {
         padding: settingsPadding(context),
         children: [
           if (_blocked)
-            Card(
-              margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              color: Theme.of(context).colorScheme.errorContainer,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Notifications are off for Habit Builder, so no reminder can reach you.',
-                      style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer),
-                    ),
-                    const SizedBox(height: 8),
-                    FilledButton(onPressed: () => _turnOn(state), child: const Text('Turn on')),
-                  ],
-                ),
-              ),
+            _Blocked(
+              text: 'Notifications are off for Habit Builder, so no reminder can reach you.',
+              onTurnOn: () => _turnOn(state),
+            )
+          else if (rings && !_canRing)
+            _Blocked(
+              text: 'Android does not let Habit Builder ring now, so your alarms come as notifications.',
+              onTurnOn: () => _ring(state),
             ),
           if (habits.isEmpty && tasks.isEmpty && lists.isEmpty)
             const EmptyState(
@@ -136,6 +155,8 @@ class _RemindersScreenState extends State<RemindersScreen> {
                         : 'Every day',
                     time: h.reminderTime!,
                     save: (t) => _saveHabit(state, h, t),
+                    alarm: h.alarm,
+                    saveAlarm: (on) => state.saveHabit(h.copy()..alarm = on),
                   ),
               ],
             ),
@@ -157,6 +178,8 @@ class _RemindersScreenState extends State<RemindersScreen> {
                       task.reminderTime = t;
                       await state.saveTask(task);
                     },
+                    alarm: task.alarm,
+                    saveAlarm: (on) => state.saveTask(task..alarm = on),
                   ),
               ],
             ),
@@ -197,6 +220,33 @@ class _RemindersScreenState extends State<RemindersScreen> {
   }
 }
 
+class _Blocked extends StatelessWidget {
+  const _Blocked({required this.text, required this.onTurnOn});
+
+  final String text;
+  final VoidCallback onTurnOn;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      color: scheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(text, style: TextStyle(color: scheme.onErrorContainer)),
+            const SizedBox(height: 8),
+            FilledButton(onPressed: onTurnOn, child: const Text('Turn on')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ReminderRow extends StatelessWidget {
   const _ReminderRow({
     required this.icon,
@@ -205,6 +255,8 @@ class _ReminderRow extends StatelessWidget {
     required this.time,
     required this.onChange,
     required this.onTurnOff,
+    required this.alarm,
+    this.onAlarm,
     this.color,
   });
 
@@ -215,6 +267,10 @@ class _ReminderRow extends StatelessWidget {
   final int time;
   final VoidCallback onChange;
   final VoidCallback onTurnOff;
+  final bool alarm;
+
+  /// Between ringing and a notification. Null for chores, which can't ring.
+  final VoidCallback? onAlarm;
 
   @override
   Widget build(BuildContext context) {
@@ -246,6 +302,15 @@ class _ReminderRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (onAlarm != null)
+              IconButton(
+                tooltip: alarm ? 'Use a notification for $name' : 'Ring like an alarm for $name',
+                isSelected: alarm,
+                color: t.colorScheme.onSurfaceVariant,
+                icon: const Icon(Icons.alarm_add_outlined),
+                selectedIcon: Icon(Icons.alarm_on, color: t.colorScheme.primary),
+                onPressed: onAlarm,
+              ),
             IconButton(
               tooltip: 'Turn off the reminder for $name',
               icon: const Icon(Icons.notifications_off_outlined),

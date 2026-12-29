@@ -159,7 +159,12 @@ class TaskTile extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (task.reminderTime != null && !task.isDone)
-            Icon(Icons.notifications_outlined, size: 18, semanticLabel: 'Has reminder', color: scheme.onSurfaceVariant),
+            Icon(
+              task.rings ? Icons.alarm : Icons.notifications_outlined,
+              size: 18,
+              semanticLabel: task.rings ? 'Has alarm' : 'Has reminder',
+              color: scheme.onSurfaceVariant,
+            ),
           _PriorityBadge(priority: task.priority),
         ],
       ),

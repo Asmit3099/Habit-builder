@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alarm_ringing">Alarm</string>
+    <string name="alarm_stop">Stop</string>
+    <string name="alarm_snooze">Snooze %1$d min</string>
+    <string name="alarm_snoozed">Rings again in %1$d minutes</string>
+    <string name="alarm_open">Open the habit</string>
+    <string name="alarm_missed">Missed alarm at %1$s</string>
+    <string name="alarm_channel">Alarms</string>
+    <string name="alarm_channel_description">Reminders that ring until you stop them</string>
+    <string name="alarm_missed_channel">Missed alarms</string>
+</resources>

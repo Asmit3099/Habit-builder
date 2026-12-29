@@ -31,6 +31,8 @@ Habit Builder: an offline Android app (habits, to-dos, focus timer, weekly-reset
 
 ## Rules
 
-- Before calling work done, install the **release** build on the emulator, open it, and check `adb logcat -b crash`.
+- Before calling work done, install the **release** build on the emulator, open it, and check `adb logcat -b crash`, Before starting the work of release build ask me explicitly, there might be a very small fix and I might not even require the release build or test build.  
+- Create some list or file in which i can continuously add bugs and feature enhancements, and this list you'll continuously pull and fix those things and cross out those as done. This way I won't need to wait for your work to finish then only I can give the fixes, features or bugs. I'll continuously keep updating the file and you'll continuously keep working on that.
+- **Log every change in `CHANGELOG.md`.** In every chat, each bug fix, new feature or improvement (also a small one) gets a line there in the same turn, under "Not released yet": date, type, what changed, why, and who found it. When a version is released, move those lines under its number. The owner uses this file to apply for production on Google Play, so write only what really happened, in plain words, and no personal data (the repo is public).
 - Check plugin signatures in the pub cache before using a plugin API you haven't verified here.
 - Don't commit `android/key.properties`, `*.jks` or real AdMob IDs taken from secrets.

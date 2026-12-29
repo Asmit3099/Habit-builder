@@ -7,6 +7,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../data/app_state.dart';
 import '../models/models.dart' show Habit, ScheduleType;
 import '../utils/dates.dart';
+import 'native_bridge.dart';
 
 /// Local reminders. Scheduled notifications survive reboots and app updates
 /// through the plugin's boot receiver (see AndroidManifest.xml).
@@ -100,25 +101,81 @@ class NotificationService {
     if (!exact && state.meta('exactAlarmAsked') != '1' && context.mounted) {
       await state.setMeta('exactAlarmAsked', '1', notify: false);
       if (!context.mounted) return granted;
-      final go = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('On-time reminders'),
-          content: const Text(
-            'To deliver reminders at the exact minute you choose, allow '
+      final go = await _explain(
+        context,
+        title: 'On-time reminders',
+        text: 'To deliver reminders at the exact minute you choose, allow '
             '"Alarms & reminders" for Habit Builder on the next screen. '
             'Without it, Android may deliver them a few minutes late.',
-          ),
+      );
+      if (go) await android.requestExactAlarmsPermission();
+    }
+    return granted;
+  }
+
+  /// Reminders that ring are played by Kotlin (android/.../alarm), under the
+  /// same conditions as `Alarms.canRing`. When false, they come as
+  /// notifications like all others.
+  static Future<bool> canRing() async {
+    try {
+      if (!await canScheduleExact() || !await allowed()) return false;
+    } catch (_) {
+      return false;
+    }
+    try {
+      final channels = await _android?.getNotificationChannels() ?? const [];
+      return !channels.any((c) => c.id == 'alarms' && c.importance == Importance.none);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Asks for what an alarm needs: notifications, to stop it, and the exact
+  /// time. Opening on a locked phone is optional, so that is asked once.
+  /// False when it couldn't ring.
+  static Future<bool> ensureAlarmPermissions(BuildContext context, AppState state) async {
+    final android = _android;
+    if (android == null) return true;
+    if (!(await android.requestNotificationsPermission() ?? true)) return false;
+    if (!await canScheduleExact()) {
+      if (!context.mounted) return false;
+      final go = await _explain(
+        context,
+        title: 'Let alarms ring',
+        text: 'An alarm has to ring at the exact minute. Allow "Alarms & reminders" for Habit Builder on the '
+            'next screen.',
+      );
+      if (!go) return false;
+      await android.requestExactAlarmsPermission();
+      if (!await canScheduleExact()) return false;
+    }
+    if (state.meta('alarmPageAsked') != '1' && !await NativeBridge.canFillLockScreen() && context.mounted) {
+      await state.setMeta('alarmPageAsked', '1', notify: false);
+      if (!context.mounted) return true;
+      final go = await _explain(
+        context,
+        title: 'Show alarms on the lock screen',
+        text: 'Allow full-screen notifications for Habit Builder on the next screen, and an alarm fills the screen '
+            'of a locked phone. Without it, the alarm still rings, and you stop it from its notification.',
+      );
+      if (go) await android.requestFullScreenIntentPermission();
+    }
+    return true;
+  }
+
+  static Future<bool> _explain(BuildContext context, {required String title, required String text}) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(title),
+          content: Text(text),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
             FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Allow')),
           ],
         ),
-      );
-      if (go == true) await android.requestExactAlarmsPermission();
-    }
-    return granted;
-  }
+      ) ??
+      false;
 
   /// Asks for notification permission for the focus timer (Android 13+).
   static Future<void> requestNotificationPermission() async {
@@ -155,11 +212,12 @@ class NotificationService {
         if (p.id != timerEndId) await plugin.cancel(id: p.id);
       }
       final mode = await _scheduleMode();
+      final canRing = await NotificationService.canRing();
       const details = NotificationDetails(android: _reminderChannel);
 
       for (final h in s.activeHabits) {
         final time = h.reminderTime;
-        if (time == null || h.id == null) continue;
+        if (time == null || h.id == null || h.alarm && canRing) continue;
         final body = _reminderText(h);
         if (h.scheduleType == ScheduleType.weekdays) {
           for (var wd = 1; wd <= 7; wd++) {
@@ -190,7 +248,7 @@ class NotificationService {
       final now = tz.TZDateTime.now(tz.local);
       for (final t in s.tasks) {
         final time = t.reminderTime;
-        if (t.isDone || time == null || t.id == null) continue;
+        if (t.isDone || time == null || t.id == null || t.alarm && canRing) continue;
         final d = parseDateKey(t.reminderDate);
         final at = tz.TZDateTime(tz.local, d.year, d.month, d.day, time ~/ 60, time % 60);
         if (!at.isAfter(now)) continue;

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/app_state.dart';
 import '../models/models.dart';
 import '../services/notifications.dart';
+import '../ui/alarm_switch.dart';
 import '../ui/common.dart';
 import '../ui/habit_form.dart';
 import '../ui/palettes.dart';
@@ -264,11 +265,20 @@ class _HabitCreateScreenState extends State<HabitCreateScreen> {
             children: [
               Card(
                 margin: EdgeInsets.zero,
-                child: SwitchListTile(
-                  title: const Text('Remind me'),
-                  subtitle: Text(_form.habit.reminderTime == null ? 'Off' : 'On, at the time below'),
-                  value: _form.habit.reminderTime != null,
-                  onChanged: _toggleReminder,
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      title: const Text('Remind me'),
+                      subtitle: Text(_form.habit.reminderTime == null ? 'Off' : 'On, at the time below'),
+                      value: _form.habit.reminderTime != null,
+                      onChanged: _toggleReminder,
+                    ),
+                    if (_form.habit.reminderTime != null)
+                      AlarmSwitch(
+                        value: _form.habit.alarm,
+                        onChanged: (v) => setState(() => _form.habit.alarm = v),
+                      ),
+                  ],
                 ),
               ),
               if (_form.habit.reminderTime != null) ...[

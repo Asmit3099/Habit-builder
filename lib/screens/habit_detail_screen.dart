@@ -109,7 +109,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                 child: Text(
                   habit.scheduleLabel(state.weekStartDay) +
                       (habit.reminderTime != null
-                          ? ' · reminder ${formatMinutes(habit.reminderTime!)}'
+                          ? ' · ${habit.rings ? 'alarm' : 'reminder'} ${formatMinutes(habit.reminderTime!)}'
                           : ''),
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),

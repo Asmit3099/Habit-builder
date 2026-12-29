@@ -20,6 +20,7 @@ class PillNavBar extends StatelessWidget {
     required this.tabs,
     required this.index,
     required this.onSelect,
+    this.addKey,
     required this.addIcon,
     required this.addLabel,
     required this.onAdd,
@@ -28,6 +29,9 @@ class PillNavBar extends StatelessWidget {
   final List<PillTab> tabs;
   final int index;
   final ValueChanged<int> onSelect;
+
+  /// Finds the add button, to open something next to it.
+  final Key? addKey;
   final IconData addIcon;
   final String addLabel;
   final VoidCallback onAdd;
@@ -63,7 +67,7 @@ class PillNavBar extends StatelessWidget {
                 children: [
                   Flexible(child: _Pill(tabs: tabs, index: index, onSelect: onSelect)),
                   const SizedBox(width: 12),
-                  _AddButton(icon: addIcon, label: addLabel, onTap: onAdd),
+                  _AddButton(key: addKey, icon: addIcon, label: addLabel, onTap: onAdd),
                 ],
               ),
             ),
@@ -218,7 +222,7 @@ class _TabButton extends StatelessWidget {
 
 /// Rounded square in the accent colour. Its icon follows the open tab.
 class _AddButton extends StatelessWidget {
-  const _AddButton({required this.icon, required this.label, required this.onTap});
+  const _AddButton({super.key, required this.icon, required this.label, required this.onTap});
 
   final IconData icon;
   final String label;

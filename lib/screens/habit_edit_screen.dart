@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/app_state.dart';
 import '../models/models.dart';
 import '../services/notifications.dart';
+import '../ui/alarm_switch.dart';
 import '../ui/common.dart';
 import '../ui/habit_form.dart';
 import '../utils/dates.dart';
@@ -124,7 +125,12 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
                 value: h.reminderTime != null,
                 onChanged: _toggleReminder,
               ),
-              if (h.reminderTime != null)
+              if (h.reminderTime != null) ...[
+                AlarmSwitch(
+                  value: h.alarm,
+                  onChanged: (v) => setState(() => h.alarm = v),
+                  contentPadding: EdgeInsets.zero,
+                ),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
@@ -136,6 +142,7 @@ class _HabitEditScreenState extends State<HabitEditScreen> {
                     },
                   ),
                 ),
+              ],
               const SizedBox(height: 16),
               FilledButton(onPressed: _save, child: const Text('Save changes')),
             ],

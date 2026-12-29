@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:provider/provider.dart';
 
-import '../config.dart';
 import '../data/app_state.dart';
 import '../services/native_bridge.dart';
 import '../services/notifications.dart';
@@ -204,16 +203,13 @@ class SettingsScreen extends StatelessWidget {
                 label: "What's new",
                 onTap: () => open(const WhatsNewScreen()),
               ),
+              // Opens nothing: the list of licenses only confused people. Flutter
+              // still puts the license texts in the app file (NOTICES.Z).
               SettingRow(
                 icon: Icons.info_outline,
                 label: 'Version',
                 value: NativeBridge.info.version,
-                onTap: () => showLicensePage(
-                  context: context,
-                  applicationName: AppConfig.appName,
-                  applicationVersion: NativeBridge.info.version,
-                  applicationLegalese: 'Habits, to-dos, focus timer and weekly chores in one app.',
-                ),
+                trailing: null,
               ),
             ],
           ),

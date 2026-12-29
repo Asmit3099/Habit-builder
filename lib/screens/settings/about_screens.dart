@@ -15,8 +15,8 @@ class PrivacyScreen extends StatelessWidget {
         'Android backup.'),
     (Icons.cloud_off_outlined, 'There is no account and no server, and the app does not use the internet.'),
     (Icons.visibility_off_outlined, 'No ads, no analytics and no tracking.'),
-    (Icons.widgets_outlined, 'Widgets and reminders show the names of your habits. Anyone who sees your screen can '
-        'read them.'),
+    (Icons.widgets_outlined, 'Widgets, reminders and alarms show the names of your habits and to-dos, alarms also on '
+        'the lock screen. Anyone who sees your screen can read them.'),
     (Icons.lock_outline_rounded, 'App locks are optional. While an app is locked, the open app is compared with your '
         'list and forgotten at once. Which apps you open is never stored or sent.'),
     (Icons.mail_outline, 'Feedback is only sent if you send it yourself from your email app.'),

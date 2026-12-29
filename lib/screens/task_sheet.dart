@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../data/app_state.dart';
 import '../models/models.dart';
 import '../services/notifications.dart';
+import '../ui/alarm_switch.dart';
 import '../ui/common.dart';
 import '../utils/dates.dart';
 
@@ -34,6 +35,7 @@ class _TaskSheetState extends State<TaskSheet> {
   int? _time;
   late Priority _priority;
   int? _reminder;
+  late bool _alarm;
 
   bool get _isNew => widget.task == null;
 
@@ -46,6 +48,7 @@ class _TaskSheetState extends State<TaskSheet> {
     _time = t?.dueTime;
     _priority = t?.priority ?? Priority.medium;
     _reminder = t?.reminderTime;
+    _alarm = t?.rings ?? false;
   }
 
   @override
@@ -67,7 +70,8 @@ class _TaskSheetState extends State<TaskSheet> {
       ..dueDate = _due
       ..dueTime = _time
       ..priority = _priority
-      ..reminderTime = _reminder;
+      ..reminderTime = _reminder
+      ..alarm = _alarm;
     await state.saveTask(t);
     if (mounted) Navigator.pop(context);
   }
@@ -93,6 +97,25 @@ class _TaskSheetState extends State<TaskSheet> {
     }
     final t = await pickTime(context, _reminder ?? _time ?? state.defaultReminderTime);
     if (t != null) setState(() => _reminder = t);
+  }
+
+  Future<void> _setAlarm(bool on) async {
+    if (on) {
+      if (!await allowAlarm(context) || !mounted) return;
+      // An alarm needs a time first.
+      final t = _reminder ?? await pickTime(context, _time ?? context.read<AppState>().defaultReminderTime);
+      if (t == null) return;
+      _reminder = t;
+    }
+    if (mounted) setState(() => _alarm = on);
+  }
+
+  /// The reminder comes once, on the due day, or on the day of writing it down.
+  bool get _reminderIsPast {
+    final day = _due ?? (_isNew ? todayKey() : dateKey(DateTime.parse(widget.task!.createdAt)));
+    return !(widget.task?.isDone ?? false) &&
+        _reminder != null &&
+        !reminderAt(day, _reminder!).isAfter(DateTime.now());
   }
 
   @override
@@ -171,11 +194,31 @@ class _TaskSheetState extends State<TaskSheet> {
                   avatar: const Icon(Icons.notifications_outlined, size: 18),
                   label: Text(_reminder == null ? 'Remind me' : 'Remind ${formatMinutes(_reminder!)}'),
                   onPressed: _setReminder,
-                  onDeleted: _reminder == null ? null : () => setState(() => _reminder = null),
+                  onDeleted: _reminder == null
+                      ? null
+                      : () => setState(() {
+                            _reminder = null;
+                            _alarm = false;
+                          }),
                   deleteButtonTooltipMessage: 'Remove reminder',
+                ),
+                FilterChip(
+                  avatar: Icon(_alarm ? Icons.alarm_on : Icons.alarm, size: 18),
+                  showCheckmark: false,
+                  label: const Text(ringLabel),
+                  selected: _alarm,
+                  onSelected: _setAlarm,
                 ),
               ],
             ),
+            if (_reminderIsPast)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '${formatMinutes(_reminder!)} has already passed. Pick a later day or time to be reminded.',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
             const SizedBox(height: 12),
             Text('Priority', style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 6),
@@ -189,7 +232,11 @@ class _TaskSheetState extends State<TaskSheet> {
               onSelectionChanged: (s) => setState(() => _priority = s.first),
             ),
             const SizedBox(height: 16),
-            Row(
+            // On two lines when large text needs them.
+            OverflowBar(
+              alignment: _isNew ? MainAxisAlignment.end : MainAxisAlignment.spaceBetween,
+              overflowAlignment: OverflowBarAlignment.end,
+              overflowSpacing: 8,
               children: [
                 if (!_isNew)
                   TextButton.icon(
@@ -201,7 +248,6 @@ class _TaskSheetState extends State<TaskSheet> {
                       if (context.mounted) Navigator.pop(context);
                     },
                   ),
-                const Spacer(),
                 FilledButton(onPressed: _save, child: Text(_isNew ? 'Add task' : 'Save')),
               ],
             ),

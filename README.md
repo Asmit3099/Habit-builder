@@ -17,11 +17,12 @@ Fully offline Android app built with Flutter, from `PRD — Habit + Todo + Timer
 | `lib/services/` | Reminders, focus timer + foreground service, backup |
 | `lib/screens/` | Three tabs (Today, Habits, Tasks with to-dos and chores), Stats, Timer, Theme, Onboarding, and Settings with its pages in `settings/` |
 | `android/app/src/main/kotlin/.../widget/` | Home screen widgets (Kotlin). See [Home screen widgets](#home-screen-widgets) |
+| `android/app/src/main/kotlin/.../alarm/` | Reminders that ring: rules, service and alarm page (Kotlin). See [Alarms](#alarms) |
 | `android/app/src/main/kotlin/.../lock/` | App locks: rules, service and lock page (Kotlin). See [App locks](#app-locks) |
 | `lib/ui/` | Colour themes, floating tab bar, shared widgets (tick button, progress ring, streak chip), habit buttons, form and grids, confetti and haptics |
 | `lib/config.dart` | App name, feedback email and **privacy policy URL: edit before release** |
 | `test/` | Tests for streaks, amounts, database upgrades and backups (on a real SQLite), habit screens, chore resets, timer state, feedback, theme contrast, screen layout, and Dart/Kotlin widget parity |
-| `android/app/src/test/` | Kotlin tests for the widgets' streak and reset rules, and for app locks |
+| `android/app/src/test/` | Kotlin tests for the widgets' streak and reset rules, for alarms and for app locks |
 | `tool/make_sounds.py` | Makes the two optional tick sounds in `res/raw` |
 | `tool/make_icons.py` | Renders Play icon, feature graphic and legacy launcher PNGs |
 | `store_assets/` | 512×512 Play icon, 1024×500 feature graphic, phone screenshots |
@@ -66,6 +67,19 @@ The bundle is written to `build/app/outputs/bundle/release/app-release.aab`.
 - Choices are saved in the `meta` table, so backups include them: `openOn`, `confetti`, `tickSound`, `haptics`, `weekStart`, `pomo...`, `countdownMin`, `reminderDefault`, `choreReminderDefault`, `nudge...`.
 - **For every release:** add the version to `lib/whats_new.dart`. A test fails when it is missing.
 - A lock for this app itself and other fonts are planned for a later version.
+
+## Alarms
+
+A reminder on a habit or to-do can ring like an alarm clock ("Ring like an alarm", column `alarm`, database version 4).
+
+- **Planning:** Kotlin, not Dart, because an alarm has to look at the data when it rings: what is done stays quiet. Rules are in `AlarmRules.kt`, with tests in `AlarmRulesTest.kt`. `Alarms.sync` runs after every change, from `WidgetUpdater.updateAll`, and after a restart, an app update and a new permission. It sets one exact alarm, for the next moment something rings.
+- **Ringing:** `AlarmService` plays the phone's own alarm sound at the alarm volume and vibrates, for 5 minutes at most, then leaves a "Missed alarm" notification. `AlarmActivity` is the page with Done, Snooze (10 minutes) and Stop. The notification has the same buttons.
+- **Permissions:** notifications and "Alarms & reminders" are needed. Without them, the reminder comes as a normal notification (`NotificationService.canRing` in Dart and `Alarms.canRing` in Kotlin: change both together). Full-screen notifications are optional and asked for once; without them the alarm rings with a notification only.
+- An alarm more than 2 minutes late (the phone was off) doesn't ring and is shown as missed. Android can't ring before a restarted phone was unlocked once.
+
+## Whole day
+
+`lib/screens/day_screen.dart`, opened from Today. `dayPlan` puts a habit at its reminder, a to-do at its own time or its reminder, and chores at the reminder of their list. The Today Timeline widget uses the same order.
 
 ## App locks
 
@@ -182,7 +196,9 @@ Back up the `.jks` file and the passwords somewhere safe (a password manager plu
 | Government / financial / health apps | No |
 | Foreground service | Type **special use**, two uses. Describe: "1. A focus (Pomodoro) timer that the user starts. The notification shows time left and Pause/Stop buttons, and the service stops when the timer ends. 2. App locks that the user sets up: chosen apps stay closed until a habit or to-do is done. While an app is locked, the service checks on the device which app is open and shows a page over a locked one. It stops as soon as nothing is locked." Upload a short screen recording of both if asked. |
 | Usage access and Display over other apps | Only for app locks, and only if the user turns them on after an explanation in the app. Which apps are open is never stored or sent, so Data safety stays "No data collected". |
-| Exact alarms | `SCHEDULE_EXACT_ALARM`: reminders at a time the user sets. The app asks once, when the first reminder is set, and falls back to inexact alarms if denied. |
+| Foreground service, second type | **System exempted**, only while an alarm rings: "A reminder that the user sets to ring like an alarm clock. It rings until the user stops it, 5 minutes at most." |
+| Full-screen intent | Alarms on habits and to-dos. Alarms are not the app's core function, so don't ask for the permission to be granted beforehand: the app asks the user, and works without it. |
+| Exact alarms | `SCHEDULE_EXACT_ALARM`: reminders and alarms at a time the user sets. The app asks once, when the first reminder is set, and falls back to inexact alarms if denied. |
 
 ### 7. Closed testing (new personal accounts)
 

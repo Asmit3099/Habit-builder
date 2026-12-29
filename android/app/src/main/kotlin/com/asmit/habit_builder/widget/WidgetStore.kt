@@ -17,6 +17,10 @@ data class Task(
     val dueTime: Int?,
     val priority: Int,
     val done: Boolean,
+    val reminderTime: Int? = null,
+    /** The reminder rings until it is stopped. */
+    val alarm: Boolean = false,
+    val createdOn: LocalDate? = null,
 )
 
 data class Chore(val id: Int, val title: String, val list: String, val time: Int?, val done: Boolean)
@@ -67,6 +71,8 @@ class WidgetStore private constructor(private val db: SQLiteDatabase) : Closeabl
         target = c.optional("target", Cursor::getDouble),
         targetPerWeek = c.optional("targetPeriod", Cursor::getString) == "week",
         step = c.optional("step", Cursor::getDouble),
+        // Added in schema 4.
+        alarm = c.optional("alarm", Cursor::getInt) == 1,
     )
 
     fun log(habitId: Int): HabitLog =
@@ -110,6 +116,8 @@ class WidgetStore private constructor(private val db: SQLiteDatabase) : Closeabl
         arrayOf("$today", "$today%"),
     ).useRows(::task)
 
+    fun openTasks(): List<Task> = db.rawQuery("SELECT * FROM task WHERE completedAt IS NULL", null).useRows(::task)
+
     fun task(id: Int): Task? = db.rawQuery("SELECT * FROM task WHERE id = ?", arrayOf("$id")).useRows(::task).firstOrNull()
 
     private fun task(c: Cursor) = Task(
@@ -119,6 +127,9 @@ class WidgetStore private constructor(private val db: SQLiteDatabase) : Closeabl
         dueTime = c.intOrNull("dueTime"),
         priority = c.int("priority"),
         done = c.textOrNull("completedAt") != null,
+        reminderTime = c.intOrNull("reminderTime"),
+        alarm = c.optional("alarm", Cursor::getInt) == 1,
+        createdOn = c.text("createdAt").toDateOrNull(),
     )
 
     /** App locks that are on, without those whose to-do is finished. */

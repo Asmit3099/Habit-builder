@@ -37,6 +37,8 @@ class _HomeShellState extends State<HomeShell> {
 
   late final ValueNotifier<bool> _choresOpen;
   final _category = ValueNotifier<int?>(null);
+  final _addKey = GlobalKey();
+  bool _addMenuOpen = false;
   late final _pages = [
     const TodayScreen(),
     HabitsScreen(category: _category),
@@ -176,9 +178,15 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
+  Future<void> _openAddMenu() async {
+    setState(() => _addMenuOpen = true);
+    await showAddMenu(context, _addKey);
+    if (mounted) setState(() => _addMenuOpen = false);
+  }
+
   /// What the add button does on the open tab.
   (IconData, String, VoidCallback) _add(bool choresOpen) => switch (_index) {
-        0 => (Icons.add_rounded, 'Add', () => showAddMenu(context)),
+        0 => (_addMenuOpen ? Icons.close_rounded : Icons.add_rounded, 'Add', _openAddMenu),
         1 => (
             Icons.add_circle_outline_rounded,
             'New habit',
@@ -201,6 +209,7 @@ class _HomeShellState extends State<HomeShell> {
             tabs: _tabs,
             index: _index,
             onSelect: (i) => setState(() => _index = i),
+            addKey: _addKey,
             addIcon: icon,
             addLabel: label,
             onAdd: onAdd,

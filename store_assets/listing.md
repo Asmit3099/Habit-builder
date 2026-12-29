@@ -26,6 +26,11 @@ HABITS THAT STICK
 TO-DOS
 • Today, Upcoming and Done lists
 • Due dates, priorities and reminders
+• Whole day: habits, to-dos and chores together in time order, today and ahead
+
+REMINDERS AND ALARMS
+• A notification at the time you choose, or a real alarm that rings until you stop it
+• Done, Snooze and Stop right on the alarm; what you finished earlier stays quiet
 
 FOCUS TIMER
 • Pomodoro, countdown timer or stopwatch
@@ -65,7 +70,10 @@ MAKE IT YOURS
 **Icon:** `store_assets/play_icon_512.png` · **Feature graphic:** `store_assets/feature_graphic_1024x500.png`
 
 **Release notes for v1.6.0:**
-New: app locks. Pick the apps that distract you, and they stay closed until a habit or to-do is done. Tick it on the lock page and they open for the rest of the day. Free on days off and rest days, with three 5-minute breaks a day. Find it in Settings > App locks.
+New: app locks. Apps that distract you stay closed until a habit or to-do is done. Free on days off, with three 5-minute breaks a day. Find it in Settings > App locks.
+New: alarms. A reminder can ring like an alarm clock until you stop it, with Done and Snooze.
+New: Whole day. Everything for the day in time order, also for the days ahead. Open it from Today.
+The + button on Today now opens a small menu that keeps your day in view.
 
 **Release notes for v1.5.0:**
 A new look with eight colour themes. Three kinds of habits: build, quit, or measure minutes, pages, km and more, with streaks, categories and rest days. The Habits tab shows your week, a grid of every day and your amounts. A new Settings page with all reminders in one place, and home screen widgets. From now on, the app asks you to install new versions from Google Play when you open it. A running focus session is never interrupted.

@@ -16,6 +16,7 @@ import 'package:habit_builder/screens/settings_screen.dart';
 import 'package:habit_builder/services/focus_timer.dart';
 import 'package:habit_builder/services/timer_state.dart';
 import 'package:habit_builder/ui/celebration.dart';
+import 'package:habit_builder/ui/settings_ui.dart';
 import 'package:habit_builder/utils/dates.dart';
 import 'package:habit_builder/whats_new.dart';
 import 'package:provider/provider.dart';
@@ -97,6 +98,15 @@ void main() {
         'Backup': 'Not yet',
       },
     );
+  });
+
+  _test('the version is plain text and opens no licenses', (tester) async {
+    await showScreen(tester, await busyState(), const SettingsScreen());
+    await _row(tester, 'Version');
+    expect(find.byType(LicensePage), findsNothing);
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    final row = find.ancestor(of: find.text('Version'), matching: find.byType(SettingRow));
+    expect(find.descendant(of: row, matching: find.byIcon(Icons.chevron_right)), findsNothing);
   });
 
   _test('sheets change the week, the start page and celebrations', (tester) async {
